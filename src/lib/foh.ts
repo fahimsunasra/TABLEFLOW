@@ -14,15 +14,15 @@ export function useOperationsSignals(rid: string, key: string, onAlert?: (text: 
     const ch = supabase.channel(`ops-${key}-${rid}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `restaurant_id=eq.${rid}` }, ({ new: row, old }) => {
         refresh();
-        if (key === "foh" && row.status === "ready" && old.status !== "ready") {
-          const text = `Order #${row.order_number} ready for service`;
+        if (key === "foh" && row["status"] === "ready" && old["status"] !== "ready") {
+          const text = `Order #${row["order_number"]} ready for service`;
           toast.success(text); onAlert?.(text);
         }
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "menu_items", filter: `restaurant_id=eq.${rid}` }, refresh)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "restaurants", filter: `id=eq.${rid}` }, ({ new: row }) => {
         refresh();
-        if (key === "foh") { const text = row.kitchen_delay_minutes ? "Kitchen running +5m behind" : "Kitchen delay cleared"; toast(text); onAlert?.(text); }
+        if (key === "foh") { const text = row["kitchen_delay_minutes"] ? "Kitchen running +5m behind" : "Kitchen delay cleared"; toast(text); onAlert?.(text); }
       }).subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, [rid, key, qc, onAlert]);

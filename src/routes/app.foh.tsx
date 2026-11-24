@@ -68,7 +68,7 @@ function Foh({ m }: { m: Membership }) {
     if (!tid) { toast.error("Choose a table first"); return; }
     const prep = Math.max(0, ...orders.filter(o => o.reservation_id === r.id).flatMap(o => o.order_items.map(i => q.data?.menu.find(mi => mi.id === i.menu_item_id)?.prep_time_mins ?? 10)));
     const scheduled = computeFireAt(fireModeOf(settingsOf(q.data?.restaurant ?? m.restaurants)), r.eta_time ? new Date(r.eta_time) : new Date(`${r.booking_date}T${r.arrival_time}`), prep, new Date());
-    await run(() => supabase.rpc("foh_reservation_action", { _restaurant_id: rid, _reservation_id: r.id, _table_id: tid, _fire: fire, _scheduled_fire_at: scheduled ?? undefined }), fire ? "Guest arrived — fired to Incoming" : "Approved and table assigned");
+    await run(() => supabase.rpc("foh_reservation_action", { _restaurant_id: rid, _reservation_id: r.id, _table_id: tid, _fire: fire, ...(scheduled ? { _scheduled_fire_at: scheduled } : {}) }), fire ? "Guest arrived — fired to Incoming" : "Approved and table assigned");
   }
   async function seatWalkin(e: React.FormEvent) {
     e.preventDefault(); if (!walkTable) return;
