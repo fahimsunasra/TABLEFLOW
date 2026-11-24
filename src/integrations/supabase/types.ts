@@ -72,34 +72,46 @@ export type Database = {
       }
       game_rewards: {
         Row: {
+          created_at: string
           customer_phone: string | null
           discount_code: string | null
+          discount_type: string
+          discount_value: number
           expires_at: string | null
           game_type: string
           id: string
           is_redeemed: boolean
           restaurant_id: string
           reward_title: string
+          table_number: string | null
         }
         Insert: {
+          created_at?: string
           customer_phone?: string | null
           discount_code?: string | null
+          discount_type?: string
+          discount_value?: number
           expires_at?: string | null
           game_type: string
           id?: string
           is_redeemed?: boolean
           restaurant_id: string
           reward_title: string
+          table_number?: string | null
         }
         Update: {
+          created_at?: string
           customer_phone?: string | null
           discount_code?: string | null
+          discount_type?: string
+          discount_value?: number
           expires_at?: string | null
           game_type?: string
           id?: string
           is_redeemed?: boolean
           restaurant_id?: string
           reward_title?: string
+          table_number?: string | null
         }
         Relationships: [
           {
@@ -283,6 +295,7 @@ export type Database = {
           order_number: number
           order_type: Database["public"]["Enums"]["order_type"]
           payment_status: Database["public"]["Enums"]["payment_status"]
+          promo_code: string | null
           reservation_id: string | null
           restaurant_id: string
           scheduled_fire_at: string | null
@@ -303,6 +316,7 @@ export type Database = {
           order_number: number
           order_type?: Database["public"]["Enums"]["order_type"]
           payment_status?: Database["public"]["Enums"]["payment_status"]
+          promo_code?: string | null
           reservation_id?: string | null
           restaurant_id: string
           scheduled_fire_at?: string | null
@@ -323,6 +337,7 @@ export type Database = {
           order_number?: number
           order_type?: Database["public"]["Enums"]["order_type"]
           payment_status?: Database["public"]["Enums"]["payment_status"]
+          promo_code?: string | null
           reservation_id?: string | null
           restaurant_id?: string
           scheduled_fire_at?: string | null
@@ -643,6 +658,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _guest_discount: {
+        Args: {
+          _cheapest: number
+          _code: string
+          _is_qr: boolean
+          _rid: string
+          _sub: number
+        }
+        Returns: Json
+      }
+      _guest_price: { Args: { _items: Json; _rid: string }; Returns: Json }
       claim_demo_restaurant: { Args: never; Returns: string }
       create_restaurant: {
         Args: { _full_name: string; _name: string; _slug: string }
@@ -684,6 +710,24 @@ export type Database = {
           tax_rate: number
         }[]
       }
+      guest_play_game: {
+        Args: {
+          _answer: number
+          _game: string
+          _question: number
+          _slug: string
+          _table_number: string
+        }
+        Returns: Json
+      }
+      guest_quote: {
+        Args: { _code: string; _is_qr: boolean; _items: Json; _slug: string }
+        Returns: Json
+      }
+      guest_set_initial_eta: {
+        Args: { _eta: string; _reservation_id: string }
+        Returns: undefined
+      }
       guest_track: { Args: { _reservation_id: string }; Returns: Json }
       guest_update_eta: {
         Args: { _new_eta: string; _reservation_id: string }
@@ -709,6 +753,16 @@ export type Database = {
           _table_number: string
         }
         Returns: number
+      }
+      place_guest_order_v2: {
+        Args: {
+          _code: string
+          _items: Json
+          _notes: string
+          _slug: string
+          _table_number: string
+        }
+        Returns: Json
       }
       place_guest_preorder: {
         Args: {
