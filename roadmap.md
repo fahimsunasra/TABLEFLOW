@@ -1,4 +1,7 @@
-# FOH and Kitchen Operations
-- [x] Build tablet FOH floor, table controls, POS, pre-order approvals, waitlist, bills, and notifications.
-- [x] Finish KDS, shared delay, stock updates, ticket transitions, and live subscriptions.
-- [x] Verify authenticated FOH-to-KDS flow and run protection tests.
+# TABLEFLOW publish audit
+- [ ] Audit routing, session gates, onboarding, tenant isolation, and route metadata.
+- [ ] Finish owner management: menu/categories, promotions, CRM/loyalty, staff, billing and plan status.
+- [ ] Complete guest discounts, rewards, deposit acknowledgment, ETA/proximity, and split breakdown.
+- [ ] Validate FOH/KDS real-time ticket workflow and protection rules.
+- [ ] Run tests, check preview errors, verify desktop/mobile routes, and save changes.
+- [ ] Stripe deposits and subscriptions: check merchant connection; never represent simulation as paid.
