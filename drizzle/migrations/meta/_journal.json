@@ -64,6 +64,13 @@
       "when": 1795499978032,
       "tag": "0008_guest_initial_eta_window",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795930511022,
+      "tag": "0009_enforce_guest_deposit_and_proximity",
+      "breakpoints": true
     }
   ]
 }

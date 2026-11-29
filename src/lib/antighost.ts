@@ -25,9 +25,9 @@ export type ProtectionState = {
   changedEta: boolean;
 };
 
-/** KDS may only auto-fire a pre-order when the deposit is paid AND the guest is verified (or hold disabled). */
-export function canAutoFire(r: ProtectionState, gpsHold: boolean): boolean {
-  return r.paid && (!gpsHold || r.verified);
+/** A pre-order requires confirmed payment and verification within 2 km, even for manual fire. */
+export function canAutoFire(r: ProtectionState, _gpsHold: boolean): boolean {
+  return r.paid && r.verified;
 }
 
 /** Deposit amount owed for a pre-order total, per the restaurant's deposit policy. */
@@ -46,5 +46,14 @@ export function distanceKm(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/** Geocode-free demo coordinates for the seeded restaurant address (Bistro Aura, Adelaide). */
-export const RESTAURANT_COORDS = { lat: -34.921, lng: 138.511 };
+export const PROXIMITY_RADIUS_KM = 2;
+
+export function restaurantCoords(settings: Record<string, unknown>) {
+  const lat = settings["latitude"], lng = settings["longitude"];
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+}
+
+export function withinProximity(km: number) {
+  return Number.isFinite(km) && km >= 0 && km <= PROXIMITY_RADIUS_KM;
+}

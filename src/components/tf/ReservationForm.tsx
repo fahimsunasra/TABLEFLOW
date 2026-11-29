@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 export type ResForm = {
@@ -23,7 +22,6 @@ export function toPayload(f: ResForm) {
     party_size: f.party_size, booking_date: f.booking_date, arrival_time: f.arrival_time,
     eta_time: f.eta ? new Date(`${f.booking_date}T${f.eta}`).toISOString() : null,
     seating_preference: f.seating_preference, dietary_notes: f.dietary_notes || null, special_requests: f.special_requests || null,
-    deposit_paid: f.deposit_paid,
   };
 }
 
@@ -47,8 +45,7 @@ export function ReservationFields({ value, onChange }: { value: ResForm; onChang
       <Fld label="Dietary requirements" className="sm:col-span-2"><Input value={f.dietary_notes} onChange={(e) => set("dietary_notes", e.target.value)} placeholder="e.g. Nut allergy, 2× vegetarian" /></Fld>
       <Fld label="Special requests" className="sm:col-span-2"><Textarea value={f.special_requests} onChange={(e) => set("special_requests", e.target.value)} /></Fld>
       <div className="flex items-center justify-between rounded-lg border p-3 sm:col-span-2">
-        <div><div className="text-sm font-medium">Deposit paid</div><div className="text-xs text-muted-foreground">Mark when the booking deposit has been received</div></div>
-        <Switch checked={f.deposit_paid} onCheckedChange={(v) => set("deposit_paid", v)} />
+        <div><div className="text-sm font-medium">Deposit {f.deposit_paid ? "confirmed" : "unpaid"}</div><div className="text-xs text-muted-foreground">Updated only after Stripe confirms payment</div></div>
       </div>
     </div>
   );

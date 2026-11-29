@@ -23,8 +23,9 @@ type KdsOrder = {
 /** Whether an order belongs on the kitchen board. Pre-orders need a manual FOH fire or pass anti-ghosting rules. */
 export function kdsVisible(o: KdsOrder, gpsHold: boolean): boolean {
   if (o.order_type !== "eta_preorder") return true;
+  const r = o.reservations;
+  if (!r || r.pre_order_paid_amount <= 0 || !r.is_proximity_verified) return false;
   if (o.fired_manually) return true;
   if (o.status === "incoming") return false; // awaiting FOH approval
-  const r = o.reservations;
   return !!r && canAutoFire({ paid: r.pre_order_paid_amount > 0, verified: r.is_proximity_verified, hold: gpsHold, changedEta: false }, gpsHold);
 }
