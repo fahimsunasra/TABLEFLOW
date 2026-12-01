@@ -672,6 +672,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _check_slot: {
+        Args: {
+          _date: string
+          _exclude?: string
+          _party: number
+          _r: Omit<
+            Database["public"]["Tables"]["restaurants"]["Row"],
+            Database["public"]["Tables"]["restaurants"]["ComputedFields"]
+          >
+          _time: string
+        }
+        Returns: string
+      }
+      _free_table: {
+        Args: {
+          _date: string
+          _exclude?: string
+          _party: number
+          _rid: string
+          _time: string
+        }
+        Returns: string
+      }
       _guest_discount: {
         Args: {
           _cheapest: number
@@ -683,6 +706,13 @@ export type Database = {
         Returns: Json
       }
       _guest_price: { Args: { _items: Json; _rid: string }; Returns: Json }
+      _open_hours: {
+        Args: { _date: string; _settings: Json }
+        Returns: {
+          close_at: string
+          open_at: string
+        }[]
+      }
       claim_demo_restaurant: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -726,6 +756,42 @@ export type Database = {
           slug: string
           tax_rate: number
         }[]
+      }
+      guest_available_slots: {
+        Args: { _date: string; _party: number; _slug: string }
+        Returns: {
+          available: boolean
+          slot: string
+        }[]
+      }
+      guest_book: {
+        Args: {
+          _arrival_time: string
+          _booking_date: string
+          _dietary: string
+          _email: string
+          _name: string
+          _party_size: number
+          _phone: string
+          _requests: string
+          _seating: string
+          _slug: string
+        }
+        Returns: Json
+      }
+      guest_cancel_booking: {
+        Args: { _reservation_id: string; _token: string }
+        Returns: undefined
+      }
+      guest_modify_booking: {
+        Args: {
+          _arrival_time: string
+          _booking_date: string
+          _party_size: number
+          _reservation_id: string
+          _token: string
+        }
+        Returns: undefined
       }
       guest_play_game: {
         Args: {
