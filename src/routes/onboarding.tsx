@@ -112,20 +112,11 @@ function Onboarding() {
     },
   ];
 
-  async function claimDemo() {
-    setBusy(true);
-    const { error } = await supabase.rpc("claim_demo_restaurant");
-    setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    await refresh();
-    navigate({ to: "/app/owner" });
-  }
 
   return (
     <div className="min-h-screen bg-hero">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
         <Logo />
-        {!rid && <Button variant="outline" onClick={claimDemo} disabled={busy}>Explore the Bistro Aura demo</Button>}
       </header>
       <main className="mx-auto grid max-w-5xl gap-8 px-6 pb-16 md:grid-cols-[220px_1fr]">
         <ol className="space-y-1">

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useLiveTables } from "@/lib/realtime";
 import { money, settingsOf } from "@/lib/tenant";
-import { antiGhostOf, depositDue, distanceKm, RESTAURANT_COORDS } from "@/lib/antighost";
+import { antiGhostOf, depositDue } from "@/lib/antighost";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -193,7 +193,8 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
     });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    const resId = (out as { reservation_id: string }).reservation_id;
+    const placed = out as { reservation_id: string; guest_token: string };
+    const resId = `${placed.reservation_id}.${placed.guest_token}`;
     toast.success(`Deposit of ${money(deposit, cur)} captured — see you soon!`);
     onPlaced(resId);
   }
@@ -273,14 +274,15 @@ type TrackData = {
   order_items: { name: string; quantity: number; status: string }[];
 };
 
-function Track({ rid, reservationId, cur }: { rid: string; reservationId: string; cur: string }) {
+function Track({ rid, reservationId: trackRef, cur }: { rid: string; reservationId: string; cur: string }) {
+  const [reservationId = "", token = ""] = trackRef.split(".");
   const qc = useQueryClient();
   const [locating, setLocating] = useState(false);
   const [distance, setDistance] = useState<number | null>(null);
   const q = useQuery({
     queryKey: ["guest-track", reservationId],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("guest_track", { _reservation_id: reservationId });
+      const { data, error } = await supabase.rpc("guest_track", { _reservation_id: reservationId, _token: token });
       if (error) throw error;
       return data as TrackData;
     },
@@ -294,7 +296,7 @@ function Track({ rid, reservationId, cur }: { rid: string; reservationId: string
   async function pushEta() {
     const current = q.data?.eta_time ? new Date(q.data.eta_time) : new Date(`${q.data?.booking_date}T${q.data?.arrival_time}`);
     const next = new Date(Math.min(current.getTime() + 15 * 60000, Date.now() + 15 * 60000));
-    const { error } = await supabase.rpc("guest_update_eta", { _reservation_id: reservationId, _new_eta: next.toISOString() });
+    const { error } = await supabase.rpc("guest_update_eta", { _reservation_id: reservationId, _token: token, _new_eta: next.toISOString() });
     if (error) { toast.error(error.message); return; }
     toast.success("Restaurant notified — arriving 15 minutes later");
     qc.invalidateQueries({ queryKey: ["guest-track", reservationId] });
@@ -305,18 +307,11 @@ function Track({ rid, reservationId, cur }: { rid: string; reservationId: string
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const km = distanceKm(pos.coords.latitude, pos.coords.longitude, RESTAURANT_COORDS.lat, RESTAURANT_COORDS.lng);
-        setDistance(km);
-        if (km > 2) {
-          setLocating(false);
-          toast.error(`You are ${km.toFixed(1)}km away — you need to be within 2km of the restaurant`);
-          return;
-        }
-        supabase.rpc("guest_verify_proximity", { _reservation_id: reservationId, _lat: pos.coords.latitude, _lng: pos.coords.longitude })
+        supabase.rpc("guest_verify_proximity", { _reservation_id: reservationId, _token: token, _lat: pos.coords.latitude, _lng: pos.coords.longitude })
           .then(({ error }) => {
             setLocating(false);
-            if (error) toast.error(error.message);
-            else { toast.success("Thanks! The kitchen has been notified you're nearby"); qc.invalidateQueries({ queryKey: ["guest-track", reservationId] }); }
+            if (error) { toast.error(error.message); const m = /([\d.]+) km away/.exec(error.message); if (m) setDistance(Number(m[1])); }
+            else { setDistance(null); toast.success("Thanks! The kitchen has been notified you're nearby"); qc.invalidateQueries({ queryKey: ["guest-track", reservationId] }); }
           });
       },
       () => { setLocating(false); toast.error("We couldn't access your location — check browser permissions"); },

@@ -230,7 +230,7 @@ function EightySix({ open, onOpenChange, rid }: { open: boolean; onOpenChange: (
     queryFn: async () => (await supabase.from("menu_items").select("id,name,station,is_available").eq("restaurant_id", rid).order("name")).data ?? [],
   });
   async function toggle(id: string, available: boolean) {
-    const { error } = await supabase.from("menu_items").update({ is_available: available }).eq("id", id);
+    const { error } = await supabase.rpc("set_menu_item_availability", { _item_id: id, _available: available });
     if (error) { toast.error(error.message); return; }
     toast(available ? "Back on the menu" : "86'd — removed from guest menu and POS");
     qc.invalidateQueries({ queryKey: ["86", rid] });

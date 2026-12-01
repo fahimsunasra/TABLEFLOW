@@ -40,3 +40,5 @@ use the editor.
 - Pre-order kitchen fire: KDS shows an eta_preorder only if `orders.fired_manually` (FOH/owner manual fire) or `canAutoFire` in `src/lib/antighost.ts` passes; no-show counting/flagging is a DB trigger on reservations.
 - FOH transactional actions use staff-scoped database RPCs so menu pricing, table assignment, manual firing and bill closure are atomic; kitchen delay is stored on the restaurant for cross-device updates.
 - FOH/KDS share operations signals for ready alerts, menu availability and delay changes; all channels are mounted in effects and removed on unmount.
+- Guest booking actions (track, ETA, proximity) require `reservations.guest_token`; the guest link carries `res=<id>.<token>` so only the booker can act.
+- Order money fields and owner-role staff rows are guarded by triggers against direct client writes; change them only via SECURITY DEFINER RPCs. Menu availability toggles go through `set_menu_item_availability`.

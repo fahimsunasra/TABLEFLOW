@@ -33,7 +33,7 @@ export function MenuManagement({ m }: { m: Membership }) {
     if (items.error) throw items.error; if (cats.error) throw cats.error;
     return { items: items.data, cats: cats.data };
   }});
-  useLiveTables(rid, ["menu_items", "menu_categories"], [["owner-menu", rid]]);
+  useLiveTables(rid, ["menu_items"], [["owner-menu", rid]]);
   const refresh = async () => { await qc.invalidateQueries({ queryKey: ["owner-menu", rid] }); await qc.invalidateQueries({ queryKey: ["menu", rid] }); };
   async function saveItem(e: React.FormEvent) {
     e.preventDefault(); if (!item) return; setBusy(true);

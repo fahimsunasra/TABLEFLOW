@@ -144,7 +144,7 @@ function Menu({ m }: { m: Membership }) {
   const qc = useQueryClient();
   const q = useRows("menu", rid, () => supabase.from("menu_items").select("*, menu_categories(name)").eq("restaurant_id", rid).order("name"));
   async function toggle(id: string, v: boolean) {
-    const { error } = await supabase.from("menu_items").update({ is_available: v }).eq("id", id);
+    const { error } = await supabase.rpc("set_menu_item_availability", { _item_id: id, _available: v });
     if (error) toast.error(error.message); else qc.invalidateQueries({ queryKey: ["menu", rid] });
   }
   return <Table head={["Item", "Category", "Station", "Prep", "Price", "Available"]} rows={(q.data ?? []).map((i) => [

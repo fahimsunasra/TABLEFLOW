@@ -71,6 +71,13 @@
       "when": 1795930511022,
       "tag": "0009_enforce_guest_deposit_and_proximity",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796119506232,
+      "tag": "0010_harden_guest_and_staff_access",
+      "breakpoints": true
     }
   ]
 }
