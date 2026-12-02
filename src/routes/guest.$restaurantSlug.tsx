@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CreditCard, MapPin, Minus, Plus, ShieldCheck, ShoppingBag } from "lucide-react";
@@ -78,9 +78,9 @@ function Guest() {
           <button key={m} onClick={() => setMode(m === "menu" ? undefined : m)} className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium ${active === m ? "bg-navy text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{l}</button>
         ))}
       </nav>
-      {active === "track" && trackId ? <Track rid={r.id} reservationId={trackId} cur={r.currency} /> :
+      {active === "track" && trackId ? <Track slug={r.slug} reservationId={trackId} cur={r.currency} /> :
         active === "preorder" ? <PreOrder data={q.data} onPlaced={(id) => setMode("track", { res: id })} /> :
-        active === "book" ? <BookForm rid={r.id} /> :
+        active === "book" ? <BookForm slug={r.slug} onBooked={(id) => setMode("track", { res: id })} /> :
         <MenuOrder data={q.data} table={table} />}
       <p className="mt-10 text-center text-xs text-muted-foreground">Powered by TABLEFLOW</p>
     </div>
@@ -169,12 +169,13 @@ function MenuOrder({ data, table }: { data: GuestData; table?: string | undefine
 
 function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationId: string) => void }) {
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [f, setF] = useState({ name: "", phone: "", email: "", size: "2", date: new Date().toISOString().slice(0, 10), time: "19:00", notes: "" });
+  const [f, setF] = useState({ name: "", phone: "", email: "", size: "2", date: today(), time: "", notes: "" });
   const [pay, setPay] = useState<"card" | "apple_pay">("card");
   const [busy, setBusy] = useState(false);
   const cur = data.r.currency;
   const ag = antiGhostOf(settingsOf({ settings_json: data.r.settings_json } as never));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const setTime = useCallback((time: string) => setF((x) => ({ ...x, time })), []);
   const add = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + d) }));
 
   const subtotal = data.items.reduce((s, i) => s + (cart[i.id] ?? 0) * Number(i.price), 0);
@@ -195,14 +196,14 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
     if (error) { toast.error(error.message); return; }
     const placed = out as { reservation_id: string; guest_token: string };
     const resId = `${placed.reservation_id}.${placed.guest_token}`;
-    toast.success(`Deposit of ${money(deposit, cur)} captured — see you soon!`);
+    toast.success(`Booking held — your ${money(deposit, cur)} deposit is still to be paid`);
     onPlaced(resId);
   }
 
   return (
     <div className="p-4">
       <p className="mb-4 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-warning-foreground">
-        Pre-order your food before you arrive and skip the wait. A {ag.deposit_pct}% deposit is captured at checkout.
+        Pre-order your food before you arrive and skip the wait. A {ag.deposit_pct}% deposit is required before the kitchen starts.
         <b> Deposit is non-refundable once kitchen preparation begins.</b>
       </p>
       <div className="space-y-3">
@@ -226,12 +227,13 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
 
       <div className="mt-6 space-y-4 rounded-2xl border bg-card p-4 shadow-card">
         <h2 className="font-bold">Your visit</h2>
-        {([["name", "Full name", "text"], ["phone", "Phone", "tel"], ["email", "Email", "email"], ["size", "Party size", "number"], ["date", "Date", "date"], ["time", "Arrival time", "time"]] as const).map(([k, l, t]) => (
+        {([["name", "Full name", "text"], ["phone", "Phone", "tel"], ["email", "Email", "email"], ["size", "Party size", "number"], ["date", "Date", "date"]] as const).map(([k, l, t]) => (
           <div key={k} className="space-y-1.5">
-            <Label>{l}</Label>
-            <Input type={t} value={f[k]} onChange={set(k)} required={["name", "phone", "size", "date", "time"].includes(k)} min={t === "number" ? 1 : undefined} max={t === "number" ? 30 : undefined} />
+            <Label htmlFor={`po-${k}`}>{l}</Label>
+            <Input id={`po-${k}`} type={t} value={f[k]} onChange={set(k)} required min={t === "number" ? 1 : t === "date" ? today() : undefined} max={t === "number" ? 30 : undefined} />
           </div>
         ))}
+        <SlotPicker slug={data.r.slug} date={f.date} party={Number(f.size) || 2} value={f.time} onChange={setTime} />
         <div className="space-y-1.5">
           <Label>Notes for the kitchen</Label>
           <Input value={f.notes} onChange={set("notes")} placeholder="Allergies, dietary needs…" />
@@ -251,9 +253,9 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
           <div className="flex justify-between text-xs text-muted-foreground"><dt>Payable at the restaurant</dt><dd className="tabular">{money(withTax - deposit, cur)}</dd></div>
         </dl>
         <Button variant="electric" size="xl" className="w-full" disabled={!canSubmit || busy} onClick={submit}>
-          {busy ? "Processing…" : `Pay ${money(deposit, cur)} deposit · ${pay === "card" ? "Card" : "Apple Pay"}`}
+          {busy ? "Saving…" : `Hold booking · ${money(deposit, cur)} deposit due`}
         </Button>
-        <p className="text-center text-[11px] text-muted-foreground">Demo payment capture — no card is charged. Deposit is non-refundable once kitchen preparation begins.</p>
+        <p className="text-center text-[11px] text-muted-foreground">Online card payment is not switched on yet — no card is charged now. The kitchen only starts once your deposit is confirmed. Deposit is non-refundable once kitchen preparation begins.</p>
       </div>
     </div>
   );
@@ -268,13 +270,16 @@ type TrackData = {
   eta_change_count: number;
   is_proximity_verified: boolean;
   pre_order_paid_amount: number;
+  party_size: number;
+  table_number: string | null;
+  deposit_paid: boolean;
   order_number: number | null;
   order_status: string | null;
   order_total: number | null;
   order_items: { name: string; quantity: number; status: string }[];
 };
 
-function Track({ rid, reservationId: trackRef, cur }: { rid: string; reservationId: string; cur: string }) {
+function Track({ slug, reservationId: trackRef, cur }: { slug: string; reservationId: string; cur: string }) {
   const [reservationId = "", token = ""] = trackRef.split(".");
   const qc = useQueryClient();
   const [locating, setLocating] = useState(false);
@@ -332,7 +337,7 @@ function Track({ rid, reservationId: trackRef, cur }: { rid: string; reservation
       <div className="rounded-2xl border bg-card p-5 text-center shadow-card">
         <CheckCircle2 className="mx-auto h-10 w-10 text-success" />
         <h2 className="mt-2 text-lg font-bold">Hi {d.customer_name.split(" ")[0]}, you're booked in</h2>
-        <p className="tabular text-sm text-muted-foreground">{d.booking_date} · arrival {d.arrival_time.slice(0, 5)}</p>
+        <p className="tabular text-sm text-muted-foreground">{d.booking_date} · arrival {d.arrival_time.slice(0, 5)} · {d.party_size} guests{d.table_number ? ` · table ${d.table_number}` : ""}</p>{d.status === "cancelled" && <p className="mt-2 font-semibold text-destructive">This booking has been cancelled.</p>}
         <div className="tabular mt-4 text-3xl font-bold text-electric">{eta.toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit" })}</div>
         <p className="text-xs text-muted-foreground">Live arrival ETA</p>
         {canChangeEta
@@ -371,41 +376,129 @@ function Track({ rid, reservationId: trackRef, cur }: { rid: string; reservation
           <ul className="mt-4 space-y-1 text-sm">
             {d.order_items.map((i, ix) => <li key={ix} className="flex justify-between"><span>{i.quantity}× {i.name}</span><span className="text-xs capitalize text-muted-foreground">{i.status}</span></li>)}
           </ul>
-          <p className="mt-3 text-xs text-muted-foreground">Deposit paid: <span className="tabular font-semibold text-success">{money(d.pre_order_paid_amount, cur)}</span> — non-refundable once kitchen preparation begins.</p>
+          <p className="mt-3 text-xs text-muted-foreground">{d.deposit_paid ? <>Deposit paid: <span className="tabular font-semibold text-success">{money(d.pre_order_paid_amount, cur)}</span> — non-refundable once kitchen preparation begins.</> : <span className="font-semibold text-warning-foreground">Deposit not paid yet — the kitchen will not start your food until it is confirmed.</span>}</p>
         </div>
       )}
+      {["pending", "confirmed"].includes(d.status) && <ManageBooking slug={slug} reservationId={reservationId} token={token} d={d} onChanged={() => qc.invalidateQueries({ queryKey: ["guest-track", reservationId] })} />}
     </div>
   );
 }
 
-function BookForm({ rid }: { rid: string }) {
-  const [f, setF] = useState({ name: "", phone: "", email: "", size: "2", date: new Date().toISOString().slice(0, 10), time: "19:00", req: "", diet: "" });
-  const [done, setDone] = useState(false);
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function SlotPicker({ slug, date, party, value, onChange }: { slug: string; date: string; party: number; value: string; onChange: (t: string) => void }) {
+  const q = useQuery({
+    queryKey: ["slots", slug, date, party],
+    enabled: !!date && party >= 1 && party <= 30,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("guest_available_slots", { _slug: slug, _date: date, _party: party });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  useEffect(() => {
+    if (value && q.data && !q.data.some((x) => x.slot === value && x.available)) onChange("");
+  }, [q.data, value, onChange]);
+  return (
+    <div className="space-y-1.5">
+      <Label>Arrival time</Label>
+      {q.isLoading ? <p className="text-sm text-muted-foreground">Checking available times…</p>
+        : q.isError ? <p className="text-sm text-destructive">Couldn't load times. <button type="button" className="underline" onClick={() => q.refetch()}>Try again</button></p>
+        : !q.data?.length ? <p className="text-sm text-muted-foreground">No times available on this day — the restaurant may be closed. Try another date.</p>
+        : <div className="grid grid-cols-4 gap-2">{q.data.map((x) => (
+            <button key={x.slot} type="button" disabled={!x.available} onClick={() => onChange(x.slot)} aria-pressed={value === x.slot}
+              className={`tabular rounded-lg border py-2 text-sm font-medium ${value === x.slot ? "border-electric bg-electric text-primary-foreground" : x.available ? "bg-card" : "cursor-not-allowed text-muted-foreground line-through opacity-50"}`}>{x.slot}</button>
+          ))}</div>}
+    </div>
+  );
+}
+
+function ManageBooking({ slug, reservationId, token, d, onChanged }: { slug: string; reservationId: string; token: string; d: TrackData; onChanged: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ date: d.booking_date, size: String(d.party_size), time: d.arrival_time.slice(0, 5) });
+  const setTime = useCallback((time: string) => setF((x) => ({ ...x, time })), []);
+  async function save() {
+    if (!f.time) { toast.error("Choose an available time"); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc("guest_modify_booking", { _reservation_id: reservationId, _token: token, _booking_date: f.date, _arrival_time: f.time, _party_size: Number(f.size) });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Booking updated"); setOpen(false); onChanged();
+  }
+  async function cancel() {
+    if (!window.confirm("Cancel this booking? Your table will be released.")) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("guest_cancel_booking", { _reservation_id: reservationId, _token: token });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Booking cancelled"); onChanged();
+  }
+  async function copy() {
+    await navigator.clipboard.writeText(window.location.href);
+    toast.success("Link copied — keep it to manage your booking");
+  }
+  return (
+    <div className="space-y-3 rounded-2xl border bg-card p-5 shadow-card">
+      <h2 className="font-bold">Manage booking</h2>
+      <p className="text-xs text-muted-foreground">Keep this page's link — it's the only way to view or change your booking.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={copy}>Copy my booking link</Button>
+        {!d.deposit_paid && <Button variant="outline" onClick={() => setOpen((o) => !o)}>Change booking</Button>}
+        <Button variant="outline" className="text-destructive" disabled={busy} onClick={cancel}>Cancel booking</Button>
+      </div>
+      {open && <div className="space-y-3 border-t pt-3">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5"><Label htmlFor="mb-date">Date</Label><Input id="mb-date" type="date" min={today()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+          <div className="space-y-1.5"><Label htmlFor="mb-size">Party size</Label><Input id="mb-size" type="number" min={1} max={30} value={f.size} onChange={(e) => setF({ ...f, size: e.target.value })} /></div>
+        </div>
+        <SlotPicker slug={slug} date={f.date} party={Number(f.size) || 2} value={f.time} onChange={setTime} />
+        <Button variant="electric" className="w-full" disabled={busy} onClick={save}>Save changes</Button>
+      </div>}
+    </div>
+  );
+}
+
+function BookForm({ slug, onBooked }: { slug: string; onBooked: (ref: string) => void }) {
+  const [f, setF] = useState({ name: "", phone: "", email: "", size: "2", date: today(), time: "", req: "", diet: "", seat: "" });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const setTime = useCallback((time: string) => setF((x) => ({ ...x, time })), []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!f.time) { toast.error("Choose an available arrival time"); return; }
     setBusy(true);
-    const { error } = await supabase.from("reservations").insert({
-      restaurant_id: rid, customer_name: f.name, customer_phone: f.phone, customer_email: f.email,
-      party_size: Number(f.size), booking_date: f.date, arrival_time: f.time, special_requests: f.req || null, dietary_notes: f.diet || null,
+    const { data, error } = await supabase.rpc("guest_book", {
+      _slug: slug, _name: f.name.trim(), _phone: f.phone.trim(), _email: f.email.trim(), _party_size: Number(f.size),
+      _booking_date: f.date, _arrival_time: f.time, _requests: f.req, _dietary: f.diet, _seating: f.seat,
     });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    setDone(true);
+    const out = data as { reservation_id: string; guest_token: string };
+    toast.success("You're booked in!");
+    onBooked(`${out.reservation_id}.${out.guest_token}`);
   }
 
-  if (done) return <div className="p-8 text-center"><h2 className="text-xl font-bold">Request received</h2><p className="mt-2 text-muted-foreground">The restaurant will confirm your booking shortly.</p></div>;
   return (
     <form onSubmit={submit} className="space-y-4 p-5">
-      {([["name", "Full name", "text"], ["phone", "Phone", "tel"], ["email", "Email", "email"], ["size", "Party size", "number"], ["date", "Date", "date"], ["time", "Arrival time", "time"], ["req", "Special requests", "text"], ["diet", "Dietary notes", "text"]] as const).map(([k, l, t]) => (
+      {([["size", "Party size", "number"], ["date", "Date", "date"]] as const).map(([k, l, t]) => (
         <div key={k} className="space-y-1.5">
-          <Label>{l}</Label>
-          <Input type={t} value={f[k]} onChange={set(k)} required={["name", "phone", "size", "date", "time"].includes(k)} min={t === "number" ? 1 : undefined} max={t === "number" ? 30 : undefined} />
+          <Label htmlFor={`bk-${k}`}>{l}</Label>
+          <Input id={`bk-${k}`} type={t} value={f[k]} onChange={set(k)} required min={t === "number" ? 1 : today()} max={t === "number" ? 30 : undefined} />
         </div>
       ))}
-      <Button type="submit" variant="electric" size="xl" className="w-full" disabled={busy}>Request booking</Button>
+      <SlotPicker slug={slug} date={f.date} party={Number(f.size) || 2} value={f.time} onChange={setTime} />
+      {([["name", "Full name", "text"], ["phone", "Phone", "tel"], ["email", "Email", "email"], ["diet", "Dietary notes", "text"], ["seat", "Seating preference", "text"], ["req", "Special requests", "text"]] as const).map(([k, l, t]) => (
+        <div key={k} className="space-y-1.5">
+          <Label htmlFor={`bk-${k}`}>{l}</Label>
+          <Input id={`bk-${k}`} type={t} value={f[k]} onChange={set(k)} required={k === "name" || k === "phone"} maxLength={k === "req" ? 500 : 120} />
+        </div>
+      ))}
+      <Button type="submit" variant="electric" size="xl" className="w-full" disabled={busy || !f.time}>{busy ? "Booking…" : "Confirm booking"}</Button>
     </form>
   );
 }

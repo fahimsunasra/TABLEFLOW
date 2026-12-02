@@ -1,3 +1,4 @@
+import { GuestLinkPanel, MenuManagement, RestaurantSettings } from "@/components/tf/OwnerManagement";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -234,6 +235,10 @@ function SettingsView({ m }: { m: Membership }) {
 }
 
 const VIEWS: Record<string, ((p: { m: Membership }) => React.ReactNode) | undefined> = {
-  orders: Orders, "qr-codes": QrCodes, menu: Menu,
-  promotions: Promotions, crm: Crm, staff: Staff, settings: SettingsView,
+  orders: Orders, "qr-codes": QrCodes, menu: MenuManagement,
+  promotions: Promotions, crm: Crm, staff: Staff, settings: SettingsPage,
 };
+
+function SettingsPage({ m }: { m: Membership }) {
+  return <div className="space-y-6"><GuestLinkPanel m={m} /><RestaurantSettings m={m} /></div>;
+}

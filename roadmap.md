@@ -1,9 +1,7 @@
 # TABLEFLOW publish audit
-- [x] Audit routing, session gates, onboarding, tenant isolation, and route metadata (completed previously; do not repeat).
-- [ ] Finish owner management: menu/categories, promotions, CRM/loyalty, staff, billing and plan status.
-- [ ] Complete guest discounts, rewards, deposit acknowledgment, ETA/proximity, and split breakdown.
-- [ ] Validate FOH/KDS real-time ticket workflow and protection rules.
-- [ ] Run tests, check preview errors, verify desktop/mobile routes, and save changes.
-- [ ] Stripe deposits and subscriptions: check merchant connection; never represent simulation as paid.
-- [ ] Finish restaurant settings, real 2 km GPS enforcement, and remove simulated deposit/payment bypasses.
-- [ ] Verify guest-to-FOH-to-KDS flow and owner CRUD with persisted data; payments wait on Stripe connection.
+- [x] Audit routing, session gates, onboarding, tenant isolation, and route metadata.
+- [x] Owner menu/categories CRUD, restaurant settings (hours, location, tax/service, deposit) and guest booking link/QR share panel.
+- [x] Guest booking with real time slots, table holds, manage/cancel via private link; pre-orders capacity-checked.
+- [x] Real 2 km GPS check enforced in the database; simulated deposit claims removed.
+- [ ] Stripe deposits — waiting on the owner: upgrade for built-in payments or connect own Stripe key.
+- [ ] Bistro Aura demo restaurant no longer exists in the database — owner to decide whether to recreate it.

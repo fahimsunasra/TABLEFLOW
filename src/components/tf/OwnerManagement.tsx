@@ -96,3 +96,23 @@ export function RestaurantSettings({ m }: { m: Membership }) {
     <section className="border-t pt-6"><h2 className="mb-2 font-semibold">Stripe deposits</h2><p className="text-sm text-warning-foreground">Stripe is not connected. Pre-order checkout is unavailable; no deposits are recorded as paid.</p></section><Button type="submit" variant="electric" disabled={busy}>{busy ? "Saving…" : "Save Restaurant Settings"}</Button>
   </form>;
 }
+const SOURCES = [["", "Direct link"], ["website", "Restaurant website"], ["gmb", "Google Business Profile"], ["instagram", "Instagram / social"], ["qr", "Printed QR code"]] as const;
+export function GuestLinkPanel({ m }: { m: Membership }) {
+  const [source, setSource] = useState<string>("website");
+  const [mode, setMode] = useState<"book" | "preorder" | "">("book");
+  const base = typeof window === "undefined" ? "" : window.location.origin;
+  const params = new URLSearchParams();
+  if (mode) params.set("mode", mode);
+  if (source) { params.set("utm_source", source); params.set("utm_medium", source === "qr" ? "print" : "referral"); }
+  const url = `${base}/guest/${m.restaurants.slug}${params.toString() ? `?${params}` : ""}`;
+  async function copy() { await navigator.clipboard.writeText(url); toast.success("Booking link copied"); }
+  return <section className="space-y-4 rounded-xl border bg-card p-5">
+    <div><h2 className="text-lg font-semibold">Guest Booking Link & QR / Share</h2><p className="text-sm text-muted-foreground">Paste this on your website, your Google Business Profile "Book" button or social bios. The source tag shows where bookings came from.</p></div>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field name="Where will you share it?"><select className={selectClass} value={source} onChange={e => setSource(e.target.value)}>{SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+      <Field name="Opens on"><select className={selectClass} value={mode} onChange={e => setMode(e.target.value as typeof mode)}><option value="book">Book a table</option><option value="preorder">Book & pre-order food</option><option value="">Menu</option></select></Field>
+    </div>
+    <div className="flex flex-col gap-2 sm:flex-row"><Input readOnly aria-label="Guest booking link" value={url} onFocus={e => e.currentTarget.select()} className="font-mono text-xs" /><Button type="button" variant="electric" onClick={copy}>Copy link</Button><Button type="button" variant="outline" asChild><a href={url} target="_blank" rel="noreferrer">Open</a></Button></div>
+    <img alt="QR code for the booking link" width={160} height={160} className="rounded border bg-white p-2" src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(url)}`} />
+  </section>;
+}

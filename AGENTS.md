@@ -42,3 +42,4 @@ use the editor.
 - FOH/KDS share operations signals for ready alerts, menu availability and delay changes; all channels are mounted in effects and removed on unmount.
 - Guest booking actions (track, ETA, proximity) require `reservations.guest_token`; the guest link carries `res=<id>.<token>` so only the booker can act.
 - Order money fields and owner-role staff rows are guarded by triggers against direct client writes; change them only via SECURITY DEFINER RPCs. Menu availability toggles go through `set_menu_item_availability`.
+- Guest bookings go only through `guest_book` / `guest_modify_booking` / `guest_cancel_booking`; availability comes from `guest_available_slots` (settings_json.hours, 30-min slots, 90-min sittings, smallest free table held).
