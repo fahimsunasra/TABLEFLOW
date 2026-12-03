@@ -430,12 +430,16 @@ export type Database = {
       reservations: {
         Row: {
           arrival_time: string
+          balance_due: number
+          balance_paid_amount: number
+          balance_session_id: string | null
           booking_date: string
           created_at: string
           customer_email: string | null
           customer_name: string
           customer_phone: string | null
           deposit_paid: boolean
+          deposit_session_id: string | null
           dietary_notes: string | null
           eta_change_count: number
           eta_time: string | null
@@ -453,12 +457,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           arrival_time: string
+          balance_due?: number
+          balance_paid_amount?: number
+          balance_session_id?: string | null
           booking_date: string
           created_at?: string
           customer_email?: string | null
           customer_name: string
           customer_phone?: string | null
           deposit_paid?: boolean
+          deposit_session_id?: string | null
           dietary_notes?: string | null
           eta_change_count?: number
           eta_time?: string | null
@@ -475,12 +483,16 @@ export type Database = {
         }
         Update: {
           arrival_time?: string
+          balance_due?: number
+          balance_paid_amount?: number
+          balance_session_id?: string | null
           booking_date?: string
           created_at?: string
           customer_email?: string | null
           customer_name?: string
           customer_phone?: string | null
           deposit_paid?: boolean
+          deposit_session_id?: string | null
           dietary_notes?: string | null
           eta_change_count?: number
           eta_time?: string | null
@@ -672,6 +684,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _autofire_preorder: { Args: { _res: string }; Returns: undefined }
       _check_slot: {
         Args: {
           _date: string
@@ -713,6 +726,7 @@ export type Database = {
           open_at: string
         }[]
       }
+      _recalc_balance: { Args: { _res: string }; Returns: undefined }
       claim_demo_restaurant: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -764,6 +778,10 @@ export type Database = {
           slot: string
         }[]
       }
+      guest_bill: {
+        Args: { _reservation_id: string; _token: string }
+        Returns: Json
+      }
       guest_book: {
         Args: {
           _arrival_time: string
@@ -805,6 +823,15 @@ export type Database = {
       }
       guest_quote: {
         Args: { _code: string; _is_qr: boolean; _items: Json; _slug: string }
+        Returns: Json
+      }
+      guest_seated_order: {
+        Args: {
+          _items: Json
+          _notes: string
+          _reservation_id: string
+          _token: string
+        }
         Returns: Json
       }
       guest_set_initial_eta: {
@@ -875,6 +902,14 @@ export type Database = {
       }
       set_menu_item_availability: {
         Args: { _available: boolean; _item_id: string }
+        Returns: undefined
+      }
+      settle_balance: {
+        Args: { _amount: number; _reservation_id: string; _session_id: string }
+        Returns: undefined
+      }
+      settle_deposit: {
+        Args: { _amount: number; _reservation_id: string; _session_id: string }
         Returns: undefined
       }
     }

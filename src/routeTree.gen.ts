@@ -18,6 +18,7 @@ import { Route as AppFohRouteImport } from './routes/app.foh'
 import { Route as AppKdsRouteImport } from './routes/app.kds'
 import { Route as AppOwnerRouteImport } from './routes/app.owner'
 import { Route as GuestRestaurantSlugRouteImport } from './routes/guest.$restaurantSlug'
+import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as AppOwnerIndexRouteImport } from './routes/app.owner.index'
 import { Route as AppOwnerSectionRouteImport } from './routes/app.owner.$section'
 import { Route as AppOwnerFloorRouteImport } from './routes/app.owner.floor'
@@ -69,6 +70,11 @@ const GuestRestaurantSlugRoute = GuestRestaurantSlugRouteImport.update({
   path: '/guest/$restaurantSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
+  id: '/api/public/stripe-webhook',
+  path: '/api/public/stripe-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppOwnerIndexRoute = AppOwnerIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -105,6 +111,7 @@ export interface FileRoutesByFullPath {
   '/app/owner': typeof AppOwnerRouteWithChildren
   '/guest/$restaurantSlug': typeof GuestRestaurantSlugRoute
   '/app/': typeof AppIndexRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/app/owner/$section': typeof AppOwnerSectionRoute
   '/app/owner/floor': typeof AppOwnerFloorRoute
   '/app/owner/overview': typeof AppOwnerOverviewRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByTo {
   '/app/kds': typeof AppKdsRoute
   '/guest/$restaurantSlug': typeof GuestRestaurantSlugRoute
   '/app': typeof AppIndexRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/app/owner/$section': typeof AppOwnerSectionRoute
   '/app/owner/floor': typeof AppOwnerFloorRoute
   '/app/owner/overview': typeof AppOwnerOverviewRoute
@@ -136,6 +144,7 @@ export interface FileRoutesById {
   '/app/owner': typeof AppOwnerRouteWithChildren
   '/guest/$restaurantSlug': typeof GuestRestaurantSlugRoute
   '/app/': typeof AppIndexRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/app/owner/$section': typeof AppOwnerSectionRoute
   '/app/owner/floor': typeof AppOwnerFloorRoute
   '/app/owner/overview': typeof AppOwnerOverviewRoute
@@ -154,6 +163,7 @@ export interface FileRouteTypes {
     | '/app/owner'
     | '/guest/$restaurantSlug'
     | '/app/'
+    | '/api/public/stripe-webhook'
     | '/app/owner/$section'
     | '/app/owner/floor'
     | '/app/owner/overview'
@@ -168,6 +178,7 @@ export interface FileRouteTypes {
     | '/app/kds'
     | '/guest/$restaurantSlug'
     | '/app'
+    | '/api/public/stripe-webhook'
     | '/app/owner/$section'
     | '/app/owner/floor'
     | '/app/owner/overview'
@@ -184,6 +195,7 @@ export interface FileRouteTypes {
     | '/app/owner'
     | '/guest/$restaurantSlug'
     | '/app/'
+    | '/api/public/stripe-webhook'
     | '/app/owner/$section'
     | '/app/owner/floor'
     | '/app/owner/overview'
@@ -197,6 +209,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   OnboardingRoute: typeof OnboardingRoute
   GuestRestaurantSlugRoute: typeof GuestRestaurantSlugRoute
+  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -262,6 +275,13 @@ declare module '@tanstack/react-router' {
       path: '/guest/$restaurantSlug'
       fullPath: '/guest/$restaurantSlug'
       preLoaderRoute: typeof GuestRestaurantSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/stripe-webhook': {
+      id: '/api/public/stripe-webhook'
+      path: '/api/public/stripe-webhook'
+      fullPath: '/api/public/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/owner/': {
@@ -344,6 +364,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   OnboardingRoute: OnboardingRoute,
   GuestRestaurantSlugRoute: GuestRestaurantSlugRoute,
+  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
