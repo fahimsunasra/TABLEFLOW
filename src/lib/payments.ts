@@ -9,3 +9,12 @@ export function balanceAfter(total: number, deposit: number, paid = 0): number {
 export function toCents(amount: number): number {
   return Math.round(amount * 100);
 }
+/** Order total exactly as the server stores it: subtotal + tax + service, rounded to cents. */
+export function orderTotal(subtotal: number, taxPct: number, servicePct: number): number {
+  return Math.round(subtotal * (1 + taxPct / 100 + servicePct / 100) * 100) / 100;
+}
+/** Stripe cannot charge below this; smaller leftovers are waived as a rounding adjustment. */
+export const STRIPE_MIN_CHARGE = 0.5;
+export function isMicroBalance(due: number): boolean {
+  return due > 0 && due < STRIPE_MIN_CHARGE;
+}

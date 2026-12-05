@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLiveTables } from "@/lib/realtime";
 import { money, settingsOf } from "@/lib/tenant";
 import { antiGhostOf } from "@/lib/antighost";
-import { depositFor } from "@/lib/payments";
+import { depositFor, isMicroBalance, orderTotal } from "@/lib/payments";
 import { useServerFn } from "@tanstack/react-start";
 import { confirmGuestCheckout, createGuestCheckout } from "@/lib/stripe.functions";
 import { Button } from "@/components/ui/button";
@@ -184,7 +184,7 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
   const add = (id: string, d: number) => setCart((c) => ({ ...c, [id]: Math.max(0, (c[id] ?? 0) + d) }));
 
   const subtotal = data.items.reduce((s, i) => s + (cart[i.id] ?? 0) * Number(i.price), 0);
-  const withTax = subtotal * (1 + Number(data.r.tax_rate) / 100 + Number(data.r.service_charge_pct) / 100);
+  const withTax = orderTotal(subtotal, Number(data.r.tax_rate), Number(data.r.service_charge_pct));
   const deposit = depositFor(withTax, ag.deposit_pct);
   const checkout = useServerFn(createGuestCheckout);
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -311,7 +311,7 @@ function Track({ data, reservationId: trackRef, sessionId, onConfirmed }: { data
     let live = true;
     confirm({ data: { sessionId } }).then((out) => {
       if (!live) return;
-      if (out.paid) toast.success(out.kind === "deposit" ? "Deposit paid — your table is locked" : "Bill paid — thanks for visiting!");
+      if (out.paid) toast.success(out.kind === "deposit" ? "Deposit paid — your table is locked" : "Payment received — your bill is updated");
       else toast.error("Payment not confirmed yet. If you were charged it will update shortly.");
       qc.invalidateQueries({ queryKey: ["guest-track", reservationId] });
       qc.invalidateQueries({ queryKey: ["guest-bill", reservationId] });
@@ -452,7 +452,7 @@ async function startCheckout(fn: ReturnType<typeof useServerFn<typeof createGues
   return false;
 }
 
-type BillData = { lines: { name: string; quantity: number; unit_price: number; order_number: number }[]; subtotal: number; discount: number; tax: number; service: number; total: number; deposit_paid: number; balance_paid: number; balance_due: number; status: string };
+type BillData = { lines: { name: string; quantity: number; unit_price: number; order_number: number }[]; subtotal: number; discount: number; tax: number; service: number; total: number; deposit_paid: number; balance_paid: number; adjustment?: number; balance_due: number; status: string };
 
 function Bill({ reservationId, token, cur, paying, onPay }: { reservationId: string; token: string; cur: string; paying: boolean; onPay: () => void }) {
   const q = useQuery({
@@ -464,6 +464,17 @@ function Bill({ reservationId, token, cur, paying, onPay }: { reservationId: str
     },
     refetchInterval: 15000,
   });
+  const qc = useQueryClient();
+  const [closing, setClosing] = useState(false);
+  async function closeMicro() {
+    setClosing(true);
+    const { error } = await supabase.rpc("guest_close_micro_balance", { _reservation_id: reservationId, _token: token });
+    setClosing(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Visit closed — thanks for dining with us!");
+    await qc.invalidateQueries({ queryKey: ["guest-bill", reservationId] });
+    await qc.invalidateQueries({ queryKey: ["guest-track", reservationId] });
+  }
   if (q.isLoading) return <p className="p-6 text-center text-muted-foreground">Loading your bill…</p>;
   if (!q.data) return <p className="p-6 text-center text-muted-foreground">Bill unavailable right now.</p>;
   const b = q.data;
@@ -482,9 +493,13 @@ function Bill({ reservationId, token, cur, paying, onPay }: { reservationId: str
         {row("Total", b.total, "font-semibold")}
         {row("Deposit paid", -b.deposit_paid, "text-success")}
         {b.balance_paid > 0 && row("Already paid", -b.balance_paid, "text-success")}
+        {Number(b.adjustment) > 0 && row("Rounding adjustment", -Number(b.adjustment), "text-muted-foreground")}
         {row("Remaining balance", b.balance_due, "text-lg font-bold")}
       </dl>
-      {b.balance_due >= 0.5
+      {b.status === "seated" && b.balance_paid > 0 && b.balance_due >= 0.01 && <p className="mt-3 rounded-lg bg-warning/15 p-2 text-sm font-semibold">Your payment was received, but new dishes were added. {money(b.balance_due, cur)} is still to pay.</p>}
+      {b.status === "seated" && isMicroBalance(b.balance_due)
+        ? <Button variant="electric" size="xl" className="mt-4 w-full" disabled={closing} onClick={closeMicro}>{closing ? "Closing…" : `Close visit · ${money(b.balance_due, cur)} rounding waived`}</Button>
+        : b.balance_due >= 0.5
         ? <Button variant="electric" size="xl" className="mt-4 w-full" disabled={paying} onClick={onPay}><CreditCard />{paying ? "Opening secure payment…" : `Pay Remaining Balance · ${money(b.balance_due, cur)}`}</Button>
         : <p className="mt-4 text-center font-semibold text-success">Nothing left to pay — thank you!</p>}
     </div>

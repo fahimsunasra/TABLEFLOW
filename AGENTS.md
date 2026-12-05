@@ -43,3 +43,5 @@ use the editor.
 - Guest booking actions (track, ETA, proximity) require `reservations.guest_token`; the guest link carries `res=<id>.<token>` so only the booker can act.
 - Order money fields and owner-role staff rows are guarded by triggers against direct client writes; change them only via SECURITY DEFINER RPCs. Menu availability toggles go through `set_menu_item_availability`.
 - Guest bookings go only through `guest_book` / `guest_modify_booking` / `guest_cancel_booking`; availability comes from `guest_available_slots` (settings_json.hours, 30-min slots, 90-min sittings, smallest free table held).
+- Final-bill settlement (`settle_balance`) closes a visit only when the live balance is <= 1 cent; leftovers under Stripe's 50c minimum close via `guest_close_micro_balance` as `reservations.balance_adjustment`. Why: guests can add dishes while Stripe Checkout is open.
+- Client deposit display uses `orderTotal()` (cent-rounded, incl. tax+service) then `depositFor()`, matching the server. Why: shown deposit must equal the Stripe charge.

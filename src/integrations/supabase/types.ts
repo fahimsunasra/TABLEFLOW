@@ -430,6 +430,7 @@ export type Database = {
       reservations: {
         Row: {
           arrival_time: string
+          balance_adjustment: number
           balance_due: number
           balance_paid_amount: number
           balance_session_id: string | null
@@ -457,6 +458,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           arrival_time: string
+          balance_adjustment?: number
           balance_due?: number
           balance_paid_amount?: number
           balance_session_id?: string | null
@@ -483,6 +485,7 @@ export type Database = {
         }
         Update: {
           arrival_time?: string
+          balance_adjustment?: number
           balance_due?: number
           balance_paid_amount?: number
           balance_session_id?: string | null
@@ -698,6 +701,7 @@ export type Database = {
         }
         Returns: string
       }
+      _close_visit: { Args: { _res: string }; Returns: undefined }
       _free_table: {
         Args: {
           _date: string
@@ -800,6 +804,10 @@ export type Database = {
       guest_cancel_booking: {
         Args: { _reservation_id: string; _token: string }
         Returns: undefined
+      }
+      guest_close_micro_balance: {
+        Args: { _reservation_id: string; _token: string }
+        Returns: Json
       }
       guest_modify_booking: {
         Args: {
