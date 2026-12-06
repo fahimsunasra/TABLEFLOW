@@ -99,6 +99,13 @@
       "when": 1796468814223,
       "tag": "0013_balance_settlement_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796555671482,
+      "tag": "0014_fix_guest_tracking_without_preorder",
+      "breakpoints": true
     }
   ]
 }

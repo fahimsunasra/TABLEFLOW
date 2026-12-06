@@ -293,8 +293,11 @@ function Track({ data, reservationId: trackRef, sessionId, onConfirmed }: { data
   const qc = useQueryClient();
   const [locating, setLocating] = useState(false);
   const [distance, setDistance] = useState<number | null>(null);
+  const [confirmedSession, setConfirmedSession] = useState<string | null>(null);
+  const confirming = Boolean(sessionId && confirmedSession !== sessionId);
   const q = useQuery({
-    queryKey: ["guest-track", reservationId],
+    queryKey: ["guest-track", reservationId, token],
+    enabled: Boolean(reservationId && token) && !confirming,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("guest_track", { _reservation_id: reservationId, _token: token });
       if (error) throw error;
@@ -303,22 +306,32 @@ function Track({ data, reservationId: trackRef, sessionId, onConfirmed }: { data
     refetchInterval: 15000,
   });
   useEffect(() => {
-    const t = setInterval(() => qc.invalidateQueries({ queryKey: ["guest-track", reservationId] }), 15000);
+    const t = setInterval(() => qc.invalidateQueries({ queryKey: ["guest-track", reservationId, token] }), 15000);
     return () => clearInterval(t);
-  }, [qc, reservationId]);
+  }, [qc, reservationId, token]);
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId || !reservationId || !token) return;
     let live = true;
-    confirm({ data: { sessionId } }).then((out) => {
-      if (!live) return;
-      if (out.paid) toast.success(out.kind === "deposit" ? "Deposit paid — your table is locked" : "Payment received — your bill is updated");
-      else toast.error("Payment not confirmed yet. If you were charged it will update shortly.");
-      qc.invalidateQueries({ queryKey: ["guest-track", reservationId] });
-      qc.invalidateQueries({ queryKey: ["guest-bill", reservationId] });
-      onConfirmed();
-    });
+    void (async () => {
+      try {
+        const out = await confirm({ data: { sessionId } });
+        if (!live) return;
+        if (out.paid) toast.success(out.kind === "deposit" ? "Deposit paid — your table is locked" : "Payment received — your bill is updated");
+        else toast.error("Payment not confirmed yet. If you were charged it will update shortly.");
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["guest-track", reservationId, token] }),
+          qc.invalidateQueries({ queryKey: ["guest-bill", reservationId] }),
+        ]);
+      } catch {
+        if (live) toast.error("Payment confirmation is temporarily unavailable. Your booking will refresh automatically.");
+      } finally {
+        if (!live) return;
+        setConfirmedSession(sessionId);
+        onConfirmed();
+      }
+    })();
     return () => { live = false; };
-  }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sessionId, reservationId, token]); // eslint-disable-line react-hooks/exhaustive-deps
   async function pay(kind: "deposit" | "balance") {
     setPaying(true);
     await startCheckout(checkout, slug, trackRef, kind);
@@ -351,8 +364,10 @@ function Track({ data, reservationId: trackRef, sessionId, onConfirmed }: { data
     );
   }
 
+  if (!reservationId || !token) return <div className="p-8 text-center text-muted-foreground">This booking link is incomplete. Use the full private link from your booking.</div>;
+  if (confirming) return <div className="grid min-h-screen place-items-center p-8 text-center text-muted-foreground">Confirming your payment and loading your booking…</div>;
   if (q.isLoading) return <div className="grid min-h-screen place-items-center text-muted-foreground">Loading your booking…</div>;
-  if (q.isError || !q.data) return <div className="p-8 text-center text-muted-foreground">We couldn't find that booking. Check your link and try again.</div>;
+  if (q.isError || !q.data) return <div className="space-y-4 p-8 text-center text-muted-foreground"><p>We couldn't load that booking. Check your private link or try again.</p><Button variant="outline" onClick={() => void q.refetch()}>Try again</Button></div>;
   const d = q.data;
   const eta = d.eta_time ? new Date(d.eta_time) : new Date(`${d.booking_date}T${d.arrival_time}`);
   const canChangeEta = d.eta_change_count < 1;
