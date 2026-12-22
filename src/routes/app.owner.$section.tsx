@@ -1,5 +1,6 @@
+import {Payments,Subscription,Analytics,Promotions,Notifications,Loyalty,Integrations} from "@/components/tf/Commerce";
 import { GuestLinkPanel, MenuManagement, RestaurantSettings } from "@/components/tf/OwnerManagement";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -155,18 +156,15 @@ function Menu({ m }: { m: Membership }) {
   ])} />;
 }
 
-function Promotions({ m }: { m: Membership }) {
-  const q = useRows("promos", m.restaurant_id, () => supabase.from("promotions").select("*").eq("restaurant_id", m.restaurant_id));
-  return <Table head={["Title", "Code", "Type", "Value", "QR only", "Uses"]} rows={(q.data ?? []).map((p) => [
-    p.title, <span className="tabular">{p.code}</span>, label(p.promo_type), <span className="tabular">{p.discount_value}</span>, p.is_qr_exclusive ? "Yes" : "No", p.usage_count,
-  ])} />;
-}
-
 function Crm({ m }: { m: Membership }) {
   const q = useRows("customers", m.restaurant_id, () => supabase.from("customers").select("*").eq("restaurant_id", m.restaurant_id).order("lifetime_spend", { ascending: false }));
-  return <Table head={["Guest", "Tier", "Points", "Visits", "Lifetime spend", "Tags"]} rows={(q.data ?? []).map((c) => [
+  return <Table head={["Guest", "Tier", "Points", "Visits", "Lifetime spend", "Last visit", "Dietary notes", "Tags"]} rows={(q.data ?? []).map((c) => [
     <div><div className="font-medium">{c.full_name}</div><div className="text-xs text-muted-foreground">{c.email}</div></div>, c.loyalty_tier,
-    <span className="tabular">{c.loyalty_points}</span>, c.total_visits, <span className="tabular">{money(c.lifetime_spend, m.restaurants.currency)}</span>, c.tags_array.join(", "),
+    <span className="tabular">{c.loyalty_points}</span>, c.total_visits, <span className="tabular">{money(c.lifetime_spend, m.restaurants.currency)}</span>, (c as typeof c & {last_visit_at?:string}).last_visit_at?.slice(0,10)??"—",c.notes,<div className="flex gap-2">{["VIP","Regular"].map(tag=><label key={tag}><input type="checkbox" checked={c.tags_array.includes(tag)} onChange={async e=>{
+const tags=e.target.checked?[...c.tags_array,tag]:c.tags_array.filter(x=>x!==tag)
+const {error}=await supabase.from("customers").update({tags_array:tags}).eq("restaurant_id",m.restaurant_id).eq("id",c.id)
+if(error)toast.error(error.message);else void q.refetch()
+}}/>{tag}</label>)}</div>,
   ])} />;
 }
 
@@ -236,9 +234,9 @@ function SettingsView({ m }: { m: Membership }) {
 
 const VIEWS: Record<string, ((p: { m: Membership }) => React.ReactNode) | undefined> = {
   orders: Orders, "qr-codes": QrCodes, menu: MenuManagement,
-  promotions: Promotions, crm: Crm, staff: Staff, settings: SettingsPage,
+  billing:Payments,subscription:Subscription,analytics:Analytics,notifications:Notifications,loyalty:Loyalty,integrations:Integrations,promotions: Promotions, crm: Crm, staff: Staff, settings: SettingsPage,
 };
 
 function SettingsPage({ m }: { m: Membership }) {
-  return <div className="space-y-6"><GuestLinkPanel m={m} /><RestaurantSettings m={m} /></div>;
+  return <div className="space-y-6"><div className="flex flex-wrap gap-3">{OWNER_SECTIONS.filter(x=>["billing","subscription","notifications","integrations"].includes(x.slug)).map(x=><Link key={x.slug} className="rounded-lg border px-3 py-2" to="/app/owner/$section" params={{section:x.slug}}>{x.label}</Link>)}</div><GuestLinkPanel m={m} /><RestaurantSettings m={m} /></div>;
 }

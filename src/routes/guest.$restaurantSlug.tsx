@@ -1,3 +1,5 @@
+import {Offer} from "@/components/tf/Offer";
+import {commerce} from "@/lib/commerce";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -102,6 +104,7 @@ type GuestData = {
 function MenuOrder({ data, table }: { data: GuestData; table?: string | undefined }) {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState("");
+  const [email,setEmail]=useState("");
   const [placed, setPlaced] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const cur = data.r.currency;
@@ -113,7 +116,7 @@ function MenuOrder({ data, table }: { data: GuestData; table?: string | undefine
     if (!table) return;
     setBusy(true);
     const items = Object.entries(cart).filter(([, q]) => q > 0).map(([menu_item_id, quantity]) => ({ menu_item_id, quantity }));
-    const { data: num, error } = await supabase.rpc("place_guest_order", { _slug: data.r.slug, _table_number: table, _items: items, _notes: notes });
+    const { data: num, error } = await commerce(supabase).rpc("qr_contact", { _email:email, _slug: data.r.slug, _table_number: table, _items: items, _notes: notes });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     setPlaced(num as number);
@@ -162,6 +165,7 @@ function MenuOrder({ data, table }: { data: GuestData; table?: string | undefine
       ))}
       {table && count > 0 && (
         <div className="fixed inset-x-0 bottom-0 mx-auto max-w-md border-t bg-card p-4 shadow-card">
+          <Input placeholder="Email for rewards (optional)" type="email" value={email} onChange={e=>setEmail(e.target.value)}/>
           <Input placeholder="Notes for the kitchen (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} className="mb-3" />
           <Button variant="electric" size="xl" className="w-full justify-between" onClick={place} disabled={busy}>
             <span>Place order · {count} items</span>
@@ -185,6 +189,7 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
 
   const subtotal = data.items.reduce((s, i) => s + (cart[i.id] ?? 0) * Number(i.price), 0);
   const withTax = orderTotal(subtotal, Number(data.r.tax_rate), Number(data.r.service_charge_pct));
+  const [review,setReview]=useState(false);
   const deposit = depositFor(withTax, ag.deposit_pct);
   const checkout = useServerFn(createGuestCheckout);
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -201,6 +206,7 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
     if (error) { setBusy(false); toast.error(error.message); return; }
     const placed = out as { reservation_id: string; guest_token: string };
     const resId = `${placed.reservation_id}.${placed.guest_token}`;
+    if(review){setBusy(false);onPlaced(resId);return}
     const ok = await startCheckout(checkout, data.r.slug, resId, "deposit");
     setBusy(false);
     if (!ok) onPlaced(resId);
@@ -247,14 +253,14 @@ function PreOrder({ data, onPlaced }: { data: GuestData; onPlaced: (reservationI
       </div>
 
       <div className="mt-6 space-y-3 rounded-2xl border bg-card p-4 shadow-card">
-        <h2 className="font-bold">Payment</h2>
+        <h2 className="font-bold">Payment</h2><label className="flex gap-2 text-sm"><input type="checkbox" checked={review} onChange={e=>setReview(e.target.checked)}/>Apply a promo or redeem rewards before paying</label>
         <dl className="space-y-1 text-sm">
           <div className="flex justify-between"><dt className="text-muted-foreground">Food total (incl. tax & service)</dt><dd className="tabular">{money(withTax, cur)}</dd></div>
           <div className="flex justify-between font-semibold"><dt>Deposit due now ({ag.deposit_pct}% incl. tax & service)</dt><dd className="tabular text-electric">{money(deposit, cur)}</dd></div>
           <div className="flex justify-between text-xs text-muted-foreground"><dt>Payable at the restaurant</dt><dd className="tabular">{money(withTax - deposit, cur)}</dd></div>
         </dl>
         <Button variant="electric" size="xl" className="w-full" disabled={!canSubmit || busy} onClick={submit}>
-          <CreditCard />{busy ? "Opening secure payment…" : `Pay Deposit & Lock Table · ${money(deposit, cur)}`}
+          <CreditCard />{busy ? "Opening secure payment…" : review?"Review offers and deposit": `Pay Deposit & Lock Table · ${money(deposit, cur)}`}
         </Button>
         <p className="text-center text-[11px] text-muted-foreground">You pay securely with Stripe; the exact amount is set by the restaurant. The kitchen only starts once your deposit is confirmed and you check in within 2 km. Deposit is non-refundable once kitchen preparation begins.</p>
       </div>
@@ -442,7 +448,7 @@ function Track({ data, reservationId: trackRef, sessionId, onConfirmed }: { data
       )}
       {d.order_number != null && !d.deposit_paid && d.status !== "cancelled" && (
         <div className="rounded-2xl border border-electric/40 bg-electric/5 p-4 shadow-card">
-          <div className="flex justify-between text-sm font-semibold"><span>Deposit due ({pct}%)</span><span className="tabular text-electric">{money(depositFor(Number(d.order_total ?? 0), pct), cur)}</span></div>
+          <Offer id={reservationId} token={token}/><div className="flex justify-between text-sm font-semibold"><span>Deposit due ({pct}%)</span><span className="tabular text-electric">{money(depositFor(Number(d.order_total ?? 0), pct), cur)}</span></div>
           <Button variant="electric" size="xl" className="mt-3 w-full" disabled={paying} onClick={() => pay("deposit")}><CreditCard />{paying ? "Opening secure payment…" : "Pay Deposit & Lock Table"}</Button>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">Non-refundable once kitchen preparation begins.</p>
         </div>
@@ -496,7 +502,7 @@ function Bill({ reservationId, token, cur, paying, onPay }: { reservationId: str
   const row = (l: string, v: number, cls = "") => <div className={`tabular flex justify-between ${cls}`}><dt>{l}</dt><dd>{money(v, cur)}</dd></div>;
   return (
     <div className="rounded-2xl border bg-card p-4 shadow-card">
-      <h2 className="font-bold">Your bill</h2>
+      <h2 className="font-bold">Your bill</h2>{b.status==="seated"&&b.discount===0&&<Offer id={reservationId} token={token}/>}
       <ul className="mt-3 space-y-1 text-sm">
         {b.lines.map((l, i) => <li key={i} className="tabular flex justify-between"><span>{l.quantity}× {l.name}</span><span>{money(l.quantity * Number(l.unit_price), cur)}</span></li>)}
       </ul>

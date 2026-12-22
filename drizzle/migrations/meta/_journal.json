@@ -106,6 +106,34 @@
       "when": 1796555671482,
       "tag": "0014_fix_guest_tracking_without_preorder",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796555671497,
+      "tag": "0015_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796555671498,
+      "tag": "0016_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796555671499,
+      "tag": "0017_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796555671500,
+      "tag": "0018_delivery",
+      "breakpoints": true
     }
   ]
 }
