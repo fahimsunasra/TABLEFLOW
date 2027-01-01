@@ -30,7 +30,7 @@ export const billing = createServerFn({ method: "POST" })
     const db = commerce(supabaseAdmin),
       stripe = stripeClient(),
       id = data.id;
-    const { data: member } = await db
+    const { data: member } = await context.supabase
       .from("staff_members")
       .select("role")
       .eq("restaurant_id", id)
@@ -44,7 +44,8 @@ export const billing = createServerFn({ method: "POST" })
       .eq("id", id)
       .single()
       .throwOnError();
-    const base = new URL("/app/owner/", process.env["APP_URL"]).href;
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const base = new URL("/app/owner/", process.env["APP_URL"] ?? getRequest().url).href;
     const back = base + "billing",
       sub = base + "subscription";
     const save = async (fields: Record<string, unknown>) => {
@@ -113,7 +114,7 @@ export const billing = createServerFn({ method: "POST" })
           .single()
           .throwOnError();
       else await save({ stripe_onboarding_complete: ready });
-      if (!ready && a === "create")
+      if (!ready && (a === "create" || a === "callback"))
         return (
           await stripe.accountLinks.create({
             account,

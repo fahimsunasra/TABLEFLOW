@@ -14,6 +14,85 @@ export type Database = {
   }
   public: {
     Tables: {
+      checkout_attempts: {
+        Row: {
+          account: string | null
+          cents: number
+          expires_at: string
+          id: string
+          kind: string
+          reservation_id: string
+          restaurant_id: string
+          settled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          account?: string | null
+          cents: number
+          expires_at: string
+          id: string
+          kind: string
+          reservation_id: string
+          restaurant_id: string
+          settled?: boolean
+        }
+        Update: {
+          account?: string | null
+          cents?: number
+          expires_at?: string
+          id?: string
+          kind?: string
+          reservation_id?: string
+          restaurant_id?: string
+          settled?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checkout_attempts_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "checkout_attempts_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      connect_states: {
+        Row: {
+          expires_at: string
+          restaurant_id: string
+          state: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string
+          restaurant_id: string
+          state?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          restaurant_id?: string
+          state?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "connect_states_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           birthday: string | null
@@ -379,6 +458,65 @@ export type Database = {
           },
         ]
       }
+      payment_ledger: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          method: string
+          reservation_id: string | null
+          restaurant_id: string
+          session_id: string | null
+          staff_id: string | null
+          table_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          method: string
+          reservation_id?: string | null
+          restaurant_id: string
+          session_id?: string | null
+          staff_id?: string | null
+          table_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          method?: string
+          reservation_id?: string | null
+          restaurant_id?: string
+          session_id?: string | null
+          staff_id?: string | null
+          table_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_ledger_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_ledger_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_ledger_table_id_fkey"
+            columns: ["table_id"]
+            isOneToOne: false
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       promotions: {
         Row: {
           code: string | null
@@ -540,6 +678,7 @@ export type Database = {
           settings_json: NonNullable<Json>
           slug: string
           stripe_account_id: string | null
+          stripe_onboarding_complete: boolean
           subscription_tier: string
           tax_rate: number
         }
@@ -556,6 +695,7 @@ export type Database = {
           settings_json?: NonNullable<Json>
           slug: string
           stripe_account_id?: string | null
+          stripe_onboarding_complete?: boolean
           subscription_tier?: string
           tax_rate?: number
         }
@@ -571,6 +711,7 @@ export type Database = {
           settings_json?: NonNullable<Json>
           slug?: string
           stripe_account_id?: string | null
+          stripe_onboarding_complete?: boolean
           subscription_tier?: string
           tax_rate?: number
         }
@@ -731,9 +872,19 @@ export type Database = {
         }[]
       }
       _recalc_balance: { Args: { _res: string }; Returns: undefined }
+      capture_checkout: { Args: { _id: string }; Returns: undefined }
       claim_demo_restaurant: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      counter_payment: {
+        Args: {
+          _expected: number
+          _method: string
+          _table: string
+          _visit: string
+        }
+        Returns: undefined
       }
       create_restaurant: {
         Args: { _full_name: string; _name: string; _slug: string }

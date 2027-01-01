@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { commerce, plans, csv, type Receipt, type Plan } from "@/lib/commerce";
 import { useDateRange, ymd } from "@/lib/date-range";
 import type { Membership } from "@/lib/tenant";
 type Props = { m: Membership };
+type StripeState = { stripe_account_id: string | null; stripe_onboarding_complete: boolean; subscription_plan?: string; subscription_status?: string; trial_ends_at?: string; stripe_customer_id?: string };
 const db = commerce(supabase);
 function download(name: string, rows: unknown[][]) {
   const el = document.createElement("a");
@@ -25,16 +27,19 @@ function StripePanel({
   subscription = false,
 }: Props & { subscription?: boolean }) {
   const id = m.restaurant_id;
+  const callBilling = useServerFn(billing);
+  const mutation = useMutation({ mutationFn: callBilling });
   const q = useQuery({
-    queryKey: ["stripe", id],
+    queryKey: ["stripe", id, subscription],
     queryFn: async () =>
       (
         await db
           .from("restaurants")
           .select(
-            "stripe_account_id,stripe_onboarding_complete,subscription_plan,subscription_status,trial_ends_at,stripe_customer_id",
+            subscription ? "stripe_account_id,stripe_onboarding_complete,subscription_plan,subscription_status,trial_ends_at,stripe_customer_id" : "stripe_account_id,stripe_onboarding_complete",
           )
           .eq("id", id)
+          .returns<StripeState[]>()
           .single()
           .throwOnError()
       ).data,
@@ -47,12 +52,12 @@ function StripePanel({
     setBusy(true);
     const params = new URLSearchParams(location.search);
     try {
-      const url = await billing({
+      const url = await mutation.mutateAsync({
         data: {
           id,
           action,
-          code: params.get("code") ?? undefined,
-          state: params.get("state") ?? undefined,
+          ...(params.get("code") ? { code: params.get("code")! } : {}),
+          ...(params.get("state") ? { state: params.get("state")! } : {}),
         },
       });
       location.assign(url);
@@ -68,12 +73,13 @@ function StripePanel({
     const p = new URLSearchParams(location.search);
     once.current = true;
     if (p.has("code") && p.has("state")) void go("callback");
+    else if (p.has("error")) toast.error("Stripe connection was cancelled. You can try again.");
     else if (p.has("done")) void go("refresh");
     else if (p.has("refresh")) void go("create");
   }, []);
   const r = q.data;
   if (!r) return <p>{q.error ? "Billing unavailable" : "Loading billing…"}</p>;
-  const end = new Date(r.trial_ends_at);
+  const end = new Date(r.trial_ends_at ?? 0);
   return (
     <Panel className="space-y-4">
       {subscription ? (
@@ -115,7 +121,7 @@ function StripePanel({
         <>
           <h2 className="font-semibold">
             Stripe ·{" "}
-            {r.stripe_onboarding_complete ? "Connected" : "Not connected"}
+            {r.stripe_onboarding_complete ? "Connected · Ready to accept payments" : r.stripe_account_id ? "Connected · Finish onboarding" : "Not connected"}
           </h2>
           {m.role === "owner" && (
             <div className="flex flex-wrap gap-2">
@@ -153,32 +159,36 @@ function StripePanel({
 }
 function Ledger({ m, accounting = false }: Props & { accounting?: boolean }) {
   const [term, set] = useState("");
+  const [method, setMethod] = useState("");
+  const [page, setPage] = useState(0);
   const { from, to } = useDateRange();
   const q = useQuery({
-    queryKey: ["ledger", m.restaurant_id, accounting, from, to],
+    queryKey: ["ledger", m.restaurant_id, accounting, from, to, term, method, page],
+    refetchInterval: 15000,
     queryFn: async () => {
-      const rows: Receipt[] = [];
-      for (;;) {
-        let query = db
-          .from("payment_ledger")
-          .select("*")
-          .eq("restaurant_id", m.restaurant_id)
-          .order("created_at", { ascending: false })
-          .order("id")
-          .range(rows.length, rows.length + 499);
-        if (accounting)
-          query = query
-            .gte("created_at", from.toISOString())
-            .lt("created_at", to.toISOString());
-        const { data } = await query.returns<Receipt[]>().throwOnError();
-        rows.push(...data);
-        if (data.length < 500) return rows;
+      let query = db.from("payment_ledger").select("*")
+        .eq("restaurant_id", m.restaurant_id)
+        .order("created_at", { ascending: false }).order("id");
+      if (accounting) query = query.gte("created_at", from.toISOString()).lt("created_at", to.toISOString());
+      if (method) query = query.eq("method", method);
+      const clean = term.trim();
+      if (clean) {
+        if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(clean)) query = query.eq("reservation_id", clean);
+        else query = query.ilike("method", "%" + clean.replace(/[%_]/g, "") + "%");
       }
+      if (accounting) {
+        const rows: Receipt[] = [];
+        for (;;) {
+          const { data } = await query.range(rows.length, rows.length + 499).returns<Receipt[]>().throwOnError();
+          if (!data.length) return rows;
+          rows.push(...data);
+        }
+      }
+      const { data } = await query.range(page * 50, page * 50 + 49).returns<Receipt[]>().throwOnError();
+      return data;
     },
   });
-  const rows = (q.data ?? []).filter((r) =>
-    Object.values(r).join(" ").toLowerCase().includes(term.toLowerCase()),
-  );
+  const rows = q.data ?? [];
   function exportBank(myob: boolean) {
     const lines = rows
       .filter((r) => r.method !== "Rounding Adjustment")
@@ -209,10 +219,17 @@ function Ledger({ m, accounting = false }: Props & { accounting?: boolean }) {
         {accounting ? "Accounting exports · selected dates" : "Payment ledger"}
       </h2>
       <Input
-        placeholder="Search method, payment or visit"
+        aria-label="Search payment ledger"
+        placeholder="Search method or full booking reference"
         value={term}
-        onChange={(e) => set(e.target.value)}
+        onChange={(e) => { set(e.target.value); setPage(0); }}
       />
+      <select aria-label="Payment method" value={method} onChange={e => { setMethod(e.target.value); setPage(0); }} className="rounded-md border bg-background p-2">
+        <option value="">All methods</option>
+        {["Deposit", "Online Card", "EFTPOS", "Cash", "Rounding Adjustment"].map(x => <option key={x}>{x}</option>)}
+      </select>
+      <Button variant="outline" onClick={() => q.refetch()}>Refresh ledger</Button>
+      {q.isLoading && <p>Loading payments…</p>}
       {q.error ? (
         <p>Ledger unavailable</p>
       ) : accounting ? (
@@ -232,13 +249,14 @@ function Ledger({ m, accounting = false }: Props & { accounting?: boolean }) {
               </span>
               <strong>${Number(r.amount).toFixed(2)}</strong>
               <small className="w-full break-all">
-                {r.session_id ?? r.reservation_id ?? r.id}
+                Booking: {r.reservation_id ?? "Counter walk-in"} · {r.session_id ?? r.id}
               </small>
             </div>
           ))}
           {!rows.length && !q.isLoading && "No matching receipts"}
         </div>
       )}
+      {!accounting && <div className="flex items-center gap-3"><Button variant="outline" disabled={page === 0 || q.isFetching} onClick={() => setPage(page - 1)}>Previous payments</Button><span>Page {page + 1}</span><Button variant="outline" disabled={rows.length < 50 || q.isFetching} onClick={() => setPage(page + 1)}>Next payments</Button></div>}
     </Panel>
   );
 }

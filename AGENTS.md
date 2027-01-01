@@ -45,3 +45,6 @@ use the editor.
 - Guest bookings go only through `guest_book` / `guest_modify_booking` / `guest_cancel_booking`; availability comes from `guest_available_slots` (settings_json.hours, 30-min slots, 90-min sittings, smallest free table held).
 - Final-bill settlement (`settle_balance`) closes a visit only when the live balance is <= 1 cent; leftovers under Stripe's 50c minimum close via `guest_close_micro_balance` as `reservations.balance_adjustment`. Why: guests can add dishes while Stripe Checkout is open.
 - Client deposit display uses `orderTotal()` (cent-rounded, incl. tax+service) then `depositFor()`, matching the server. Why: shown deposit must equal the Stripe charge.
+
+- Phase 1 payments use immutable `payment_ledger`, server-owned `checkout_attempts`, and staff-scoped `counter_payment`; EFTPOS records physical-terminal collection rather than charging a device. Platform Stripe fallback is test-key-only.
+- Imported migrations 0015–0018 were recorded without replay; 0019 supplies Phase 1 objects only. Reporting, retention and delivery objects remain deferred and must be added explicitly in a later phase rather than replaying old migrations.

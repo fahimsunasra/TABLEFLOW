@@ -134,6 +134,13 @@
       "when": 1796555671500,
       "tag": "0018_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798796982375,
+      "tag": "0019_phase1_connect_counter_ledger",
+      "breakpoints": true
     }
   ]
 }

@@ -67,9 +67,9 @@ function Foh({ m }: { m: Membership }) {
   const due=selected?billFor(selected.id).amount:0
   function controls(table:string){
     const {visit,amount}=billFor(table)
-    return <div className="flex flex-wrap gap-2">{["EFTPOS","Cash",...(visit&&amount>0&&amount<.5?["Rounding Adjustment"]:[])].map(method=>
+    return <div className="flex flex-wrap gap-2">{["EFTPOS","Cash",...(amount>0&&amount<.5?["Rounding Adjustment"]:[])].map(method=>
       <Button key={method} disabled={busy||amount<=0} onClick={()=>{
-       if(window.confirm(method+" · "+money(amount,cur)+" — confirm settlement?"))
+       if(window.confirm((method === "EFTPOS" ? "Confirm payment was approved on your physical EFTPOS terminal" : method === "Cash" ? "Confirm cash was received" : "Confirm rounding waiver")+" · "+money(amount,cur)+"?"))
         run(()=>commerce(supabase).rpc("counter_payment",{_table:table,_visit:visit?.id??null,_expected:amount,_method:method}),"Bill closed — table ready for cleaning")
       }}>{method==="Rounding Adjustment"?"Waive Rounding":"Settle via "+method}</Button>)}</div>
   }

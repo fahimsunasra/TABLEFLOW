@@ -1,10 +1,7 @@
-# TABLEFLOW final ship pass
-- [x] Audit routing, tenant isolation, owner management, guest booking, GPS and payment rules.
-- [x] Connect the owner's Stripe account for verified deposits and final-balance payments.
-- [x] Keep Fahim as the restaurant; do not recreate Bistro Aura.
-- [x] Fix valid private booking lookups, including bookings with no pre-order.
-- [x] Confirm Stripe returns refresh booking and bill state without stale lookup errors.
-- [x] Verify Drizzle migration history is consistent and applied through 0014.
-- [x] Verify guest tracking through the public guest API and browser.
-- [x] Run all 43 tests and the production build with zero errors.
-- [x] Save the final changes and provide the sandbox/live publishing checklist.
+# TABLEFLOW Phase 1 — Billing & Payments
+- [x] Isolate Phase 1 from unapplied imported later-phase migrations.
+- [x] Apply Connect, checkout, ledger and counter-settlement data support.
+- [x] Wire owner Connect readiness, searchable ledger, and FOH payment actions.
+- [ ] Verify database settlement, account isolation, guest regression, tests and production build.
+- [ ] Save changes and report required Connect configuration.
+- [ ] Live Stripe OAuth and payment verification — waits on Connect client ID and connected-account webhook configuration.

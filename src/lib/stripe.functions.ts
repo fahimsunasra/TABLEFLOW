@@ -19,7 +19,7 @@ export const createGuestCheckout = createServerFn({ method: "POST" })
     const { data: res } = await supabaseAdmin
       .from("reservations")
       .select(
-        "id, restaurant_id, deposit_paid, status, customer_email, restaurants(stripe_account_id,name, currency, settings_json)",
+        "id, restaurant_id, deposit_paid, status, customer_email, restaurants(stripe_account_id,stripe_onboarding_complete,name, currency, settings_json)",
       )
       .eq("id", data.reservationId)
       .eq("guest_token", data.token)
@@ -27,6 +27,7 @@ export const createGuestCheckout = createServerFn({ method: "POST" })
     if (!res) return { error: "Booking not found" };
     const rest = res.restaurants as {
       stripe_account_id: string | null;
+      stripe_onboarding_complete: boolean;
       name: string;
       currency: string;
       settings_json: Record<string, unknown>;
@@ -70,6 +71,10 @@ export const createGuestCheckout = createServerFn({ method: "POST" })
     )
       throw Error("Invalid return URL");
     const account = rest.stripe_account_id;
+    if (account && !rest.stripe_onboarding_complete)
+      return { error: "This restaurant must finish Stripe onboarding before accepting online payments" };
+    if (account === null && !process.env["STRIPE_SECRET_KEY"]?.startsWith("sk_test_"))
+      return { error: "This restaurant must connect Stripe before accepting live payments" };
     const { data: pending } = await commerce(supabaseAdmin)
       .from("checkout_attempts")
       .select("id,kind,account,cents")

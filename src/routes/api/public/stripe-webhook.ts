@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
       POST: async ({ request }) => {
         const secret = process.env["STRIPE_WEBHOOK_SECRET"];
         const sig = request.headers.get("stripe-signature");
-        if (!secret || !sig)
+        if ((!secret && !process.env["STRIPE_CONNECT_WEBHOOK_SECRET"]) || !sig)
           return new Response("Missing signature", { status: 400 });
         const body = await request.text();
         const { default: Stripe } = await import("stripe");
