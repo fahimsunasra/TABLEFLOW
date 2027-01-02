@@ -16,12 +16,14 @@ export const Route = createFileRoute("/app/owner/$section")({
   beforeLoad: ({ params }) => {
     if (!OWNER_SECTIONS.some((s) => s.slug === params.section)) throw notFound();
   },
+  head: () => ({ meta: [{ title: "Owner Suite | TABLEFLOW" }, { name: "description", content: "Restaurant billing, subscription and operations reports." }, { property: "og:title", content: "Owner Suite | TABLEFLOW" }, { property: "og:description", content: "Restaurant billing, subscription and operations reports." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Section,
 });
 
 function Section() {
   const { section } = Route.useParams();
   const { data: m } = useMembership();
+  if (!m) return <Panel>Your account is not linked to a restaurant. Ask its owner to link your active staff membership.</Panel>;
   const meta = OWNER_SECTIONS.find((s) => s.slug === section)!;
   const View = VIEWS[section];
   return (

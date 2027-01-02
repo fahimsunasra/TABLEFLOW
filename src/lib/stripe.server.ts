@@ -7,7 +7,7 @@ export function stripeClient() {
   return new Stripe(key, { httpClient: Stripe.createFetchHttpClient() });
 }
 
-import { commerce, type Attempt, plans, type Plan } from "./commerce";
+import { commerce, type Attempt } from "./commerce";
 const db = () => commerce(supabaseAdmin);
 export async function settleSession(
   session: Stripe.Checkout.Session,
@@ -41,6 +41,11 @@ export async function handleEvent(event: Stripe.Event) {
     const s = event.data.object;
     if (s.metadata?.["reservation_id"])
       await settleSession(s, event.account ?? null);
+    else if (!event.account && s.mode === "subscription" && s.subscription) {
+      const sub = await stripeClient().subscriptions.retrieve(typeof s.subscription === "string" ? s.subscription : s.subscription.id);
+      const { syncSubscription } = await import("./subscription.server");
+      await syncSubscription(sub);
+    }
   } else if (
     event.type === "account.updated" &&
     event.account === event.data.object.id
@@ -70,23 +75,7 @@ export async function handleEvent(event: Stripe.Event) {
     const sub = await stripeClient().subscriptions.retrieve(
       (event.data.object as Stripe.Subscription).id,
     );
-    const plan = (Object.keys(plans) as Plan[]).find(
-      (p) =>
-        process.env["STRIPE_PRICE_" + p.toUpperCase()] ===
-        sub.items.data[0]?.price.id,
-    );
-    if (plan && sub.metadata["restaurant_id"])
-      await db()
-        .from("restaurants")
-        .update({
-          subscription_status: sub.status,
-          subscription_plan: plan,
-          ...(sub.trial_end
-            ? { trial_ends_at: new Date(sub.trial_end * 1000).toISOString() }
-            : {}),
-        })
-        .eq("id", sub.metadata["restaurant_id"])
-        .eq("stripe_customer_id", String(sub.customer))
-        .throwOnError();
+    const { syncSubscription } = await import("./subscription.server");
+    await syncSubscription(sub);
   }
 }

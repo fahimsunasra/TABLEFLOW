@@ -141,6 +141,13 @@
       "when": 1798796982375,
       "tag": "0019_phase1_connect_counter_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798879651481,
+      "tag": "0020_phase2_subscriptions_reports",
+      "breakpoints": true
     }
   ]
 }

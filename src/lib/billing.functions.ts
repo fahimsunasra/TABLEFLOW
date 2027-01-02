@@ -14,6 +14,7 @@ export const billing = createServerFn({ method: "POST" })
           "refresh",
           "callback",
           "portal",
+          "subscription-refresh",
           "founding",
           "starter",
           "growth",
@@ -26,10 +27,7 @@ export const billing = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabaseAdmin } =
       await import("@/integrations/supabase/client.server");
-    const { stripeClient } = await import("./stripe.server");
-    const db = commerce(supabaseAdmin),
-      stripe = stripeClient(),
-      id = data.id;
+    const id = data.id;
     const { data: member } = await context.supabase
       .from("staff_members")
       .select("role")
@@ -37,7 +35,10 @@ export const billing = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .eq("is_active", true)
       .single();
-    if (member?.role !== "owner") throw Error("Owner only");
+    if (!member) throw Error("Your account is not linked to this restaurant. Ask its owner to link an active staff membership.");
+    if (member.role !== "owner") throw Error("Only the restaurant owner can manage subscription billing.");
+    const { stripeClient } = await import("./stripe.server");
+    const db = commerce(supabaseAdmin), stripe = stripeClient();
     const { data: r } = await db
       .from("restaurants")
       .select("*")
@@ -125,6 +126,17 @@ export const billing = createServerFn({ method: "POST" })
         ).url;
       return back;
     }
+    if (a === "subscription-refresh") {
+      if (r.stripe_customer_id) {
+        const subscriptions = await stripe.subscriptions.list({ customer: r.stripe_customer_id, status: "all", limit: 1 });
+        if (subscriptions.data[0]) {
+          const { syncSubscription } = await import("./subscription.server");
+          await syncSubscription(subscriptions.data[0]);
+        }
+      }
+      return sub;
+    }
+    if (a === "portal" && !r.stripe_customer_id) throw Error("Choose a plan first to set up your billing account.");
     let customer = r.stripe_customer_id;
     if (!customer) {
       customer = (
@@ -137,7 +149,7 @@ export const billing = createServerFn({ method: "POST" })
     }
     if (
       a === "portal" ||
-      (r.subscription_plan && r.subscription_status !== "canceled")
+      (r.stripe_subscription_id && !["canceled", "incomplete_expired"].includes(r.subscription_status))
     )
       return (
         await stripe.billingPortal.sessions.create({
@@ -148,14 +160,10 @@ export const billing = createServerFn({ method: "POST" })
     const price = process.env["STRIPE_PRICE_" + a.toUpperCase()];
     if (!price) throw Error("Plan price not configured");
     const details = await stripe.prices.retrieve(price);
-    const { plans } = await import("./commerce");
-    if (
-      details.currency !== "aud" ||
-      details.recurring?.interval !== "month" ||
-      details.recurring.interval_count !== 1 ||
-      details.unit_amount !== plans[a] * 100
-    )
-      throw Error("Incorrect Stripe price");
+    const { validPlanPrice, trialEndFor } = await import("./subscription");
+    if (!validPlanPrice(a, details)) throw Error("The selected plan needs an active AUD monthly Stripe price matching the displayed amount.");
+    const existing = await stripe.subscriptions.list({ customer, status: "all", limit: 100 });
+    if (existing.data.some(s => !["canceled", "incomplete_expired"].includes(s.status))) return (await stripe.billingPortal.sessions.create({ customer, return_url: sub })).url;
     const open = await stripe.checkout.sessions.list({
       customer,
       status: "open",
@@ -165,7 +173,7 @@ export const billing = createServerFn({ method: "POST" })
       if (prior.metadata?.["plan"] === a && prior.url) return prior.url;
       await stripe.checkout.sessions.expire(prior.id);
     }
-    const end = Math.floor(Date.parse(r.trial_ends_at) / 1000);
+    const end = trialEndFor(r.trial_ends_at, Date.now());
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       metadata: { plan: a },
@@ -173,12 +181,10 @@ export const billing = createServerFn({ method: "POST" })
       line_items: [{ price, quantity: 1 }],
       subscription_data: {
         metadata: { restaurant_id: id },
-        ...(end > Date.now() / 1000
-          ? { trial_end: Math.max(end, Math.ceil(Date.now() / 1000) + 172860) }
-          : {}),
+        ...(end ? { trial_end: end } : {}),
       },
-      success_url: sub,
-      cancel_url: sub,
-    });
+      success_url: sub + "?done=1",
+      cancel_url: sub + "?cancelled=1",
+    }, { idempotencyKey: `subscription-${id}-${a}-${Math.floor(Date.now() / 1800000)}` });
     return session.url!;
   });

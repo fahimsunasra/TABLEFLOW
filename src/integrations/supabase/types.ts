@@ -573,6 +573,7 @@ export type Database = {
           balance_paid_amount: number
           balance_session_id: string | null
           booking_date: string
+          closed_at: string | null
           created_at: string
           customer_email: string | null
           customer_name: string
@@ -588,6 +589,7 @@ export type Database = {
           party_size: number
           pre_order_paid_amount: number
           restaurant_id: string
+          seated_at: string | null
           seating_preference: string | null
           special_requests: string | null
           status: Database["public"]["Enums"]["reservation_status"]
@@ -601,6 +603,7 @@ export type Database = {
           balance_paid_amount?: number
           balance_session_id?: string | null
           booking_date: string
+          closed_at?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name: string
@@ -616,6 +619,7 @@ export type Database = {
           party_size?: number
           pre_order_paid_amount?: number
           restaurant_id: string
+          seated_at?: string | null
           seating_preference?: string | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["reservation_status"]
@@ -628,6 +632,7 @@ export type Database = {
           balance_paid_amount?: number
           balance_session_id?: string | null
           booking_date?: string
+          closed_at?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name?: string
@@ -643,6 +648,7 @@ export type Database = {
           party_size?: number
           pre_order_paid_amount?: number
           restaurant_id?: string
+          seated_at?: string | null
           seating_preference?: string | null
           special_requests?: string | null
           status?: Database["public"]["Enums"]["reservation_status"]
@@ -678,9 +684,14 @@ export type Database = {
           settings_json: NonNullable<Json>
           slug: string
           stripe_account_id: string | null
+          stripe_customer_id: string | null
           stripe_onboarding_complete: boolean
+          stripe_subscription_id: string | null
+          subscription_plan: string | null
+          subscription_status: string
           subscription_tier: string
           tax_rate: number
+          trial_ends_at: string
         }
         ComputedFields: never
         Insert: {
@@ -695,9 +706,14 @@ export type Database = {
           settings_json?: NonNullable<Json>
           slug: string
           stripe_account_id?: string | null
+          stripe_customer_id?: string | null
           stripe_onboarding_complete?: boolean
+          stripe_subscription_id?: string | null
+          subscription_plan?: string | null
+          subscription_status?: string
           subscription_tier?: string
           tax_rate?: number
+          trial_ends_at?: string
         }
         Update: {
           address?: string | null
@@ -711,9 +727,14 @@ export type Database = {
           settings_json?: NonNullable<Json>
           slug?: string
           stripe_account_id?: string | null
+          stripe_customer_id?: string | null
           stripe_onboarding_complete?: boolean
+          stripe_subscription_id?: string | null
+          subscription_plan?: string | null
+          subscription_status?: string
           subscription_tier?: string
           tax_rate?: number
+          trial_ends_at?: string
         }
         Relationships: []
       }
@@ -1053,6 +1074,10 @@ export type Database = {
           _phone: string
           _slug: string
         }
+        Returns: Json
+      }
+      restaurant_report: {
+        Args: { _end: string; _rid: string; _start: string }
         Returns: Json
       }
       set_kitchen_delay: {

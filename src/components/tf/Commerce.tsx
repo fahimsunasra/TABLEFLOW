@@ -9,9 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { billing } from "@/lib/billing.functions";
 import { commerce, plans, csv, type Receipt, type Plan } from "@/lib/commerce";
 import { useDateRange, ymd } from "@/lib/date-range";
+import { planNames } from "@/lib/subscription";
 import type { Membership } from "@/lib/tenant";
 type Props = { m: Membership };
-type StripeState = { stripe_account_id: string | null; stripe_onboarding_complete: boolean; subscription_plan?: string; subscription_status?: string; trial_ends_at?: string; stripe_customer_id?: string };
+type StripeState = { stripe_account_id: string | null; stripe_onboarding_complete: boolean; subscription_plan?: Plan | null; subscription_status?: string; trial_ends_at?: string; stripe_customer_id?: string | null };
 const db = commerce(supabase);
 function download(name: string, rows: unknown[][]) {
   const el = document.createElement("a");
@@ -19,8 +20,10 @@ function download(name: string, rows: unknown[][]) {
     new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }),
   );
   el.download = name + ".csv";
+  document.body.appendChild(el);
   el.click();
-  setTimeout(() => URL.revokeObjectURL(el.href), 1000);
+  el.remove();
+  setTimeout(() => URL.revokeObjectURL(el.href), 30000);
 }
 function StripePanel({
   m,
@@ -31,6 +34,7 @@ function StripePanel({
   const mutation = useMutation({ mutationFn: callBilling });
   const q = useQuery({
     queryKey: ["stripe", id, subscription],
+    refetchInterval: subscription ? 15000 : false,
     queryFn: async () =>
       (
         await db
@@ -47,7 +51,7 @@ function StripePanel({
   const [busy, setBusy] = useState(false);
   const once = useRef(false);
   async function go(
-    action: Plan | "oauth" | "create" | "refresh" | "callback" | "portal",
+    action: Plan | "oauth" | "create" | "refresh" | "callback" | "portal" | "subscription-refresh",
   ) {
     setBusy(true);
     const params = new URLSearchParams(location.search);
@@ -61,17 +65,20 @@ function StripePanel({
         },
       });
       location.assign(url);
-    } catch {
-      toast.error(
-        "Unable to open Stripe. Check owner access and Stripe setup.",
-      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Stripe is unavailable. Please try again.");
       setBusy(false);
     }
   }
   useEffect(() => {
-    if (subscription || once.current || m.role !== "owner") return;
+    if (once.current || m.role !== "owner") return;
     const p = new URLSearchParams(location.search);
     once.current = true;
+    if (subscription) {
+      if (p.has("done")) void go("subscription-refresh");
+      else if (p.has("cancelled")) toast.info("Plan checkout cancelled. Your current subscription has not changed.");
+      return;
+    }
     if (p.has("code") && p.has("state")) void go("callback");
     else if (p.has("error")) toast.error("Stripe connection was cancelled. You can try again.");
     else if (p.has("done")) void go("refresh");
@@ -80,17 +87,18 @@ function StripePanel({
   const r = q.data;
   if (!r) return <p>{q.error ? "Billing unavailable" : "Loading billing…"}</p>;
   const end = new Date(r.trial_ends_at ?? 0);
+  const trial = !r.subscription_plan || r.subscription_status === "trialing";
   return (
     <Panel className="space-y-4">
       {subscription ? (
         <>
           <h2 className="font-semibold">
-            {r.subscription_plan ?? "30-day free trial"} ·{" "}
-            {r.subscription_status === "trialing" && end < new Date()
-              ? "Trial ended"
-              : r.subscription_status}
+            {r.subscription_plan ? planNames[r.subscription_plan] : "30-day free trial"} ·{" "}
+            {trial && end < new Date() ? "Trial ended" : r.subscription_status?.replaceAll("_", " ")}
           </h2>
-          <p>Trial ends {end.toLocaleDateString("en-AU")}</p>
+          {trial && <p>{end < new Date() ? "Trial ended" : "Trial ends"} {end.toLocaleDateString("en-AU")}. Choose a plan to set up monthly billing.</p>}
+          <p className="text-sm text-muted-foreground">AUD monthly subscriptions. Manage cards, invoices and plan changes in Stripe Customer Portal.</p>
+          {m.role !== "owner" && <p>Only the restaurant owner can manage subscription billing.</p>}
           <div className="flex flex-wrap gap-3">
             {(Object.keys(plans) as Plan[]).map((k) => (
               <Button
@@ -99,13 +107,7 @@ function StripePanel({
                 variant="outline"
                 onClick={() => go(k)}
               >
-                {
-                  {
-                    founding: "Founding Partner",
-                    starter: "Starter",
-                    growth: "Growth",
-                  }[k]
-                }{" "}
+                {planNames[k]}{" "}
                 · AUD ${plans[k]}/mo
               </Button>
             ))}
@@ -114,8 +116,10 @@ function StripePanel({
             disabled={busy || !r.stripe_customer_id || m.role !== "owner"}
             onClick={() => go("portal")}
           >
-            Manage payments and invoices
+            Manage cards and invoices
           </Button>
+          <Button variant="outline" disabled={busy || m.role !== "owner"} onClick={() => go("subscription-refresh")}>Refresh subscription status</Button>
+          {busy && <p role="status">Opening Stripe…</p>}
         </>
       ) : (
         <>
@@ -272,47 +276,42 @@ export function Subscription({ m }: Props) {
   return <StripePanel m={m} subscription />;
 }
 export function Analytics({ m }: Props) {
-  const { from, to } = useDateRange();
+  const { from, to, preset, setPreset, setCustom } = useDateRange();
+  const validRange = from < to;
   const q = useQuery({
-    queryKey: ["report", m.restaurant_id, from, to],
-    queryFn: async () =>
-      (
-        await db
-          .rpc("restaurant_report", {
-            _rid: m.restaurant_id,
-            _start: ymd(from),
-            _end: ymd(to),
-          })
-          .throwOnError()
-      ).data as Record<string, number | null>,
+    queryKey: ["report", m.restaurant_id, ymd(from), ymd(to)],
+    enabled: validRange,
+    queryFn: async () => (await supabase.rpc("restaurant_report", {
+      _rid: m.restaurant_id, _start: ymd(from), _end: ymd(to),
+    }).throwOnError()).data as Record<string, number | null>,
   });
   const rows = Object.entries(q.data ?? {}).sort(([a, x], [b, y]) =>
-    a.startsWith("Units") && b.startsWith("Units")
-      ? Number(y) - Number(x)
-      : a.localeCompare(b),
-  );
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <p>Visits by booking date · payments by receipt date</p>
-        <Button
-          disabled={!q.data}
-          onClick={() => download("analytics", [["Metric", "Value"], ...rows])}
-        >
-          Export CSV
-        </Button>
+    a.startsWith("Units") && b.startsWith("Units") ? Number(y) - Number(x) : a.localeCompare(b));
+  const lastDate = new Date(to); lastDate.setDate(lastDate.getDate() - 1);
+  return <div className="space-y-4">
+    <Panel className="space-y-3">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Report dates">
+        {([['today','Today'],['7d','7 Days'],['30d','30 Days'],['custom','Custom']] as const).map(([value,label]) =>
+          <Button key={value} variant={preset === value ? "default" : "outline"} onClick={() => setPreset(value)}>{label}</Button>)}
       </div>
-      {q.error && "Report unavailable"}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {rows.map(([label, n]) => (
-          <Panel key={label}>
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <strong className="text-2xl">{n ?? "—"}</strong>
-          </Panel>
-        ))}
+      {preset === "custom" && <div className="flex flex-wrap gap-3">
+        <label>Report start date<Input type="date" value={ymd(from)} onChange={e => e.target.value && setCustom({ from: new Date(e.target.value + "T00:00"), to: lastDate })} /></label>
+        <label>Report end date<Input type="date" value={ymd(lastDate)} onChange={e => e.target.value && setCustom({ from, to: new Date(e.target.value + "T00:00") })} /></label>
+      </div>}
+      <p className="text-sm text-muted-foreground">{ymd(from)} to {ymd(lastDate)} · Restaurant local dates. Gross revenue and dishes: non-cancelled orders by order date, including unpaid orders. Visits and spend per completed cover: booking date. Payments: receipt date; rounding waivers are not cash received.</p>
+      <p className="text-sm text-muted-foreground">Deposit rate: paid pre-order bookings / all pre-order bookings. Turnover: seated-to-completed minutes (recorded from Phase 2 onward). A dash means no eligible data.</p>
+      <div className="flex gap-3">
+        <Button disabled={!q.data || !!q.error || q.isFetching || !validRange} onClick={() => download("tableflow-analytics-" + ymd(from) + "-" + ymd(lastDate), [["Start date","End date","Metric","Value"], ...rows.map(([metric,value]) => [ymd(from),ymd(lastDate),metric,value])])}>Export CSV</Button>
+        <Button variant="outline" disabled={q.isFetching || !validRange} onClick={() => q.refetch()}>Refresh report</Button>
       </div>
-    </div>
-  );
+      {!validRange && <p role="alert">Choose an end date on or after the start date.</p>}
+      {q.isLoading && <p role="status">Loading report…</p>}
+      {q.error && <p role="alert">Report unavailable. Check your restaurant membership and try Refresh report.</p>}
+    </Panel>
+    {!q.error && validRange && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {rows.map(([label,n]) => <Panel key={label}><p className="text-sm text-muted-foreground">{label}</p><strong className="tabular text-2xl">{n === null ? "—" : label.includes("AUD") || label.startsWith("Payments") ? `$${Number(n).toFixed(2)}` : label.includes("%") ? `${n}%` : n}</strong></Panel>)}
+    </div>}
+  </div>;
 }
 export function Promotions({ m }: Props) {
   const id = m.restaurant_id;

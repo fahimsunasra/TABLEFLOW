@@ -47,4 +47,6 @@ use the editor.
 - Client deposit display uses `orderTotal()` (cent-rounded, incl. tax+service) then `depositFor()`, matching the server. Why: shown deposit must equal the Stripe charge.
 
 - Phase 1 payments use immutable `payment_ledger`, server-owned `checkout_attempts`, and staff-scoped `counter_payment`; EFTPOS records physical-terminal collection rather than charging a device. Platform Stripe fallback is test-key-only.
-- Imported migrations 0015–0018 were recorded without replay; 0019 supplies Phase 1 objects only. Reporting, retention and delivery objects remain deferred and must be added explicitly in a later phase rather than replaying old migrations.
+- Imported migrations 0015–0018 were recorded without replay; 0019 supplies Phase 1 objects only. 0020 adds subscription billing and aggregate reporting; retention and delivery remain deferred rather than replaying imported migrations.
+
+- Subscription state is server-managed and linked to the platform Stripe customer; reports aggregate in SQL with staff-role checks. Why: prevent client billing edits, cross-tenant exposure and truncated metrics.
